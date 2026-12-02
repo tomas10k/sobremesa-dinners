@@ -109,7 +109,7 @@ describe("renderEmail", () => {
 
   it("fills the name and number, in the recipient's language", () => {
     const es = render("student_week", "s1");
-    expect(es.subject).toBe("Tienes lugar en Sobremesa No. 1");
+    expect(es.subject).toBe("You're in: Sobremesa No. 1"); // subjects are always in English
     expect(es.html).toContain("Tienes lugar, Student.");
     expect(render("speaker_day", "a").subject).toBe("Tomorrow: the table is set, Sobremesa No. 1");
   });

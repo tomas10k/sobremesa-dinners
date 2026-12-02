@@ -4,43 +4,44 @@ import type { EmailKind } from "./schedule";
 /**
  * Default wording. The subject and the opening paragraph (and, in the thank-yous,
  * a recap of the night) can be edited per dinner in the admin; {name}, {number},
- * {topic} and {seats} are filled in per recipient.
+ * {topic} and {seats} are filled in per recipient. Subjects are in English for
+ * everyone; the body is in each guest's language.
  */
 type Copy = { subject: string; eyebrow: string; heading: string; intro: string };
 
 const es: Record<EmailKind, Copy> = {
   speaker_hold: {
-    subject: "Guarda la fecha: Sobremesa No. {number}",
+    subject: "Save the date: Sobremesa No. {number}",
     eyebrow: "Guarda la fecha",
     heading: "Gracias, {name}.",
     intro: "Gracias por sumarte como speaker a Sobremesa No. {number}: {topic}. Con esta invitación apartas la fecha en tu calendario. Un día antes te mandamos la dirección, quién más va a estar en la mesa y qué quieren escuchar los estudiantes.",
   },
   speaker_day: {
-    subject: "Mañana: la mesa está puesta, Sobremesa No. {number}",
+    subject: "Tomorrow: the table is set, Sobremesa No. {number}",
     eyebrow: "Mañana",
     heading: "La mesa está puesta, {name}.",
     intro: "Nos vemos mañana. Aquí está la dirección, quién más va a estar en la mesa y qué les interesa escuchar a los estudiantes.",
   },
   speaker_after: {
-    subject: "Gracias por Sobremesa No. {number}",
+    subject: "Thank you for Sobremesa No. {number}",
     eyebrow: "Gracias",
     heading: "Gracias, {name}.",
     intro: "Gracias por ser parte de Sobremesa No. {number}. Fue una noche especial y nos llevamos aprendizajes para cada mesa que viene.",
   },
   student_week: {
-    subject: "Tienes lugar en Sobremesa No. {number}",
+    subject: "You're in: Sobremesa No. {number}",
     eyebrow: "Tu aplicación fue aceptada",
     heading: "Tienes lugar, {name}.",
     intro: "Gracias por aplicar. Leímos lo que compartiste y te apartamos un lugar en la mesa. Solo hay {seats} lugares y uno es tuyo, así que esperamos que lo aproveches al máximo.",
   },
   student_day: {
-    subject: "Mañana: Sobremesa No. {number}",
+    subject: "Tomorrow: Sobremesa No. {number}",
     eyebrow: "Mañana",
     heading: "Nos vemos mañana, {name}.",
     intro: "Te dejamos la dirección. Si al final no puedes venir, avísanos hoy para darle tu lugar a alguien de la lista de espera.",
   },
   student_after: {
-    subject: "Gracias por venir a Sobremesa No. {number}",
+    subject: "Thank you for coming to Sobremesa No. {number}",
     eyebrow: "Gracias",
     heading: "Gracias, {name}.",
     intro: "Gracias por sentarte con nosotros en Sobremesa No. {number}. Ojalá te hayas llevado una conversación y una relación nuevas.",
