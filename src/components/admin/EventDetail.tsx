@@ -93,7 +93,7 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
           ))}
         </div>
         <h3>Para los correos</h3>
-        <EmailFields key={`${event.id}-${event.venue}-${event.venue_notes}-${event.price_usd}-${event.venmo_handle}-${event.zelle}-${event.hear_points.join("|")}-${event.whatsapp_on}-${event.whatsapp_url}`} event={event} data={data} db={db} />
+        <EmailFields key={`${event.id}-${event.venue}-${event.venue_notes}-${event.price_usd}-${event.venmo_handle}-${event.zelle}-${event.zelle_name}-${event.hear_points.join("|")}-${event.whatsapp_on}-${event.whatsapp_url}`} event={event} data={data} db={db} />
 
         <h3>Página pública</h3>
         <DescriptionEditor key={event.id} event={event} db={db} />
@@ -274,6 +274,9 @@ function EmailFields({ event, data, db }: { event: EventRow; data: AdminData; db
   const [venmo, setVenmo] = useState(event.venmo_handle ?? "");
   // Usually the same from one dinner to the next: start from the last one that had it.
   const [zelle, setZelle] = useState(event.zelle ?? data.events.find((e) => e.zelle)?.zelle ?? "");
+  // Whose Zelle it is: remembered from any dinner that used the same number.
+  const knownName = (z: string) => data.events.find((e) => e.zelle === z.trim() && e.zelle_name)?.zelle_name ?? "";
+  const [zelleName, setZelleName] = useState(event.zelle_name ?? knownName(zelle));
   const [points, setPoints] = useState(() => Array.from({ length: 3 }, (_, i) => event.hear_points[i] ?? ""));
   const [venue, setVenue] = useState(event.venue ?? "");
   const [notes, setNotes] = useState(event.venue_notes ?? "");
@@ -289,13 +292,14 @@ function EmailFields({ event, data, db }: { event: EventRow; data: AdminData; db
     price_usd: price.trim() === "" ? null : Number(price),
     venmo_handle: cleanVenmo || null,
     zelle: zelle.trim() || null,
+    zelle_name: zelleName.trim() || null,
     hear_points: points.map((p) => p.trim()).filter(Boolean),
     whatsapp_on: waOn && Boolean(waUrl.trim()),
     whatsapp_url: waUrl.trim() || null,
   };
   const changed =
     next.venue !== event.venue || next.venue_notes !== event.venue_notes ||
-    next.price_usd !== event.price_usd || next.venmo_handle !== event.venmo_handle || next.zelle !== event.zelle ||
+    next.price_usd !== event.price_usd || next.venmo_handle !== event.venmo_handle || next.zelle !== event.zelle || next.zelle_name !== event.zelle_name ||
     JSON.stringify(next.hear_points) !== JSON.stringify(event.hear_points) ||
     next.whatsapp_on !== event.whatsapp_on || next.whatsapp_url !== event.whatsapp_url;
   return (
@@ -313,7 +317,11 @@ function EmailFields({ event, data, db }: { event: EventRow; data: AdminData; db
         <input type="number" min={0} max={500} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="18" />
       </label>
       <label>Zelle que cobra esta cena (teléfono o email)
-        <input value={zelle} maxLength={80} onChange={(e) => setZelle(e.target.value)} placeholder="(555) 123-4567" />
+        <input value={zelle} maxLength={80} placeholder="(555) 123-4567"
+          onChange={(e) => { setZelle(e.target.value); const n = knownName(e.target.value); if (n) setZelleName(n); }} />
+      </label>
+      <label>A nombre de (como aparece en el banco, con los dos apellidos)
+        <input value={zelleName} maxLength={120} onChange={(e) => setZelleName(e.target.value)} placeholder="Nombre Apellido Apellido" />
       </label>
       <label>Venmo (opcional; si hay Zelle, los correos piden Zelle)
         <input list="venmo-handles" value={venmo} onChange={(e) => setVenmo(e.target.value)} placeholder="usuario-de-venmo" />

@@ -255,6 +255,16 @@ describe("the new emails", () => {
     expect(html).toContain("Founder of Co a.");
     expect(html).not.toContain("Speaker b");
   });
+  it("puts the payment reminder first the day before, with whose Zelle it is", () => {
+    const e = { ...event, zelle: "(555) 010-2030", zelle_name: "Ana Pérez López" } as EventRow;
+    const { html, text } = render("student_day", "s1", {}, e);
+    expect(html.indexOf("Todavía no vemos tu pago")).toBeLessThan(html.indexOf("Cuándo"));
+    expect(html).toContain("A nombre de Ana Pérez López");
+    expect(text).toContain("(555) 010-2030 (A nombre de Ana Pérez López)");
+    const week = render("student_week", "s1", {}, e).html;
+    expect(week.indexOf("Cuándo")).toBeLessThan(week.indexOf("Aparta tu lugar"));
+    expect(render("student_day", "s2", {}, e).html).not.toContain("Todavía no vemos tu pago"); // s2 paid
+  });
   it("leaves the photos out when asked to", () => {
     const withPhotos = { ...event, photos: ["https://x.supabase.co/p.jpg"] } as EventRow;
     expect(render("student_after", "s1", {}, withPhotos).html).toContain("p.jpg");

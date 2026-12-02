@@ -22,6 +22,8 @@ export type EventRow = {
   venmo_handle: string | null;
   /** A phone number or email. When set, the emails ask for Zelle instead of Venmo. */
   zelle: string | null;
+  /** Whose Zelle it is, as the bank shows it (sometimes with the maternal last name). */
+  zelle_name: string | null;
   hear_points: string[];
   /** Invite to the WhatsApp community in the thank-yous, once all the speakers agreed. */
   whatsapp_on: boolean;

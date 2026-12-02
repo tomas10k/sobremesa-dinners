@@ -52,10 +52,10 @@ export function venmoLink(handle: string, amount: number, note: string): string 
 }
 
 /** How a dinner is paid for, if it's set up: Zelle first, then Venmo. */
-export function paymentOf(e: Pick<EmailContext["event"], "price_usd" | "zelle" | "venmo_handle">):
-  { method: "Zelle"; to: string; price: number } | { method: "Venmo"; to: string; price: number } | null {
+export function paymentOf(e: Pick<EmailContext["event"], "price_usd" | "zelle" | "venmo_handle"> & { zelle_name?: string | null }):
+  { method: "Zelle"; to: string; price: number; name: string | null } | { method: "Venmo"; to: string; price: number } | null {
   if (e.price_usd === null) return null;
-  if (e.zelle) return { method: "Zelle", to: e.zelle, price: e.price_usd };
+  if (e.zelle) return { method: "Zelle", to: e.zelle, price: e.price_usd, name: e.zelle_name?.trim() || null };
   if (e.venmo_handle) return { method: "Venmo", to: e.venmo_handle, price: e.price_usd };
   return null;
 }
@@ -145,6 +145,26 @@ export function renderEmail(
     `${heading}\n\n${intro}\n`,
   );
 
+  // ---- payment (students): in "you're in" after the details; the day before only if
+  // they haven't paid, and then first, above when and where.
+  const payFirst = forStudent && day && !ctx.paid;
+  let payHtml = "";
+  let payText = "";
+  if (forStudent && pay && (kind === "student_week" || payFirst)) {
+    const title = kind === "student_week" ? L.pay : L.unpaid;
+    const lead = para(`${esc(L.payLead)} <strong style="font-weight:700">$${pay.price}</strong> ${esc(L.via)} ${pay.method}.`);
+    const holder = pay.method === "Zelle" && pay.name
+      ? `<br><span style="display:inline-block;margin-top:6px;font:400 16px/1.5 ${FONT};color:${SOFT}">${esc(L.zelleName(pay.name))}</span>`
+      : "";
+    const how = pay.method === "Zelle"
+      ? box([["Zelle", `<span style="font:700 26px/1.3 ${FONT};color:${INK}">${esc(pay.to)}</span>${holder}`]]) + gap(12) + para(esc(L.payNote(note)), SOFT)
+      : para(esc(L.payNote(note)), SOFT) + gap(18) + button(venmoLink(pay.to, pay.price, note), L.payButton, true);
+    const to = pay.method === "Zelle" ? `${pay.to}${pay.name ? ` (${L.zelleName(pay.name)})` : ""}` : venmoLink(pay.to, pay.price, note);
+    payHtml = rule + row(label(title) + gap(12) + lead + gap(18) + how);
+    payText = `\n${title}: ${L.payLead} $${pay.price} ${L.via} ${pay.method}. ${to}\n${L.payNote(note)}\n`;
+  }
+  if (payHtml && payFirst) add(payHtml, payText);
+
   // ---- when, where, topic (before the dinner), and the main button under it
   if (!after) {
     const date = when(ctx);
@@ -177,23 +197,13 @@ export function renderEmail(
       actionText = `${L.holdNote}\n${L.seeDinner}: ${page}\n`;
     }
     add(
-      row(gap(28) + box(rows) + (action ? gap(24) + action : "")),
+      // Right under the greeting, or under the payment reminder with a divider between.
+      (payHtml && payFirst ? rule + row(box(rows) + (action ? gap(24) + action : "")) : row(gap(28) + box(rows) + (action ? gap(24) + action : ""))),
       `\n${plain.map(([k, v]) => (k === L.where && maps ? `${k}: ${v} (${maps})${notes ? `\n${notes}` : ""}` : `${k}: ${v}`)).join("\n")}\n${actionText}`,
     );
   }
 
-  // ---- payment (students: always in "you're in", and the day before only if unpaid)
-  if (forStudent && pay && (kind === "student_week" || (day && !ctx.paid))) {
-    const title = kind === "student_week" ? L.pay : L.unpaid;
-    const lead = para(`${esc(L.payLead)} <strong style="font-weight:700">$${pay.price}</strong> ${esc(L.via)} ${pay.method}.`);
-    const how = pay.method === "Zelle"
-      ? box([["Zelle", `<span style="font:700 26px/1.3 ${FONT};color:${INK}">${esc(pay.to)}</span>`]]) + gap(12) + para(esc(L.payNote(note)), SOFT)
-      : para(esc(L.payNote(note)), SOFT) + gap(18) + button(venmoLink(pay.to, pay.price, note), L.payButton, true);
-    add(
-      rule + row(label(title) + gap(12) + lead + gap(18) + how),
-      `\n${title}: ${L.payLead} $${pay.price} ${L.via} ${pay.method}. ${pay.method === "Zelle" ? pay.to : venmoLink(pay.to, pay.price, note)}\n${L.payNote(note)}\n`,
-    );
-  }
+  if (payHtml && !payFirst) add(payHtml, payText);
 
   // ---- who's coming (students, before the dinner: the speakers who agreed to be shown, with their bio)
   const shown = ctx.speakers.filter((s) => s.shown);
