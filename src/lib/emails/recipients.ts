@@ -59,7 +59,7 @@ export type EmailContext = {
   event: Pick<
     EventRow,
     | "number" | "title_es" | "title_en" | "starts_at" | "city" | "venue" | "venue_notes" | "hear_points" | "photos"
-    | "price_usd" | "venmo_handle" | "zelle" | "whatsapp_on" | "whatsapp_url"
+    | "price_usd" | "venmo_handle" | "zelle" | "zelle_name" | "whatsapp_on" | "whatsapp_url"
   >;
   /** Confirmed speakers, without the recipient. `shown`: they agreed to appear publicly. */
   speakers: { name: string; role: string; company: string; bio: string | null; linkedin_url: string | null; shown: boolean }[];

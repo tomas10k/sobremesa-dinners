@@ -49,12 +49,15 @@ export function EmailComposer({ event, kind, data, db, admin, onClose, only }: {
 
   const speakerBefore = kind === "speaker_day";
   const after = kind.endsWith("_after");
+  const forStudentPay = kind === "student_week" || kind === "student_day";
   const noBio = ctx ? ctx.speakers.filter((s) => !s.bio).map((s) => s.name.split(" ")[0]) : [];
   const noLinkedIn = ctx ? ctx.students.filter((s) => !s.linkedin_url).length : 0;
   const warnings = [
     !event.starts_at && "La cena no tiene fecha.",
     kind === "student_week" && (event.price_usd === null || (!event.zelle && !event.venmo_handle)) &&
       "Falta el precio o el Zelle/Venmo de esta cena (en “Para los correos”): el correo saldría sin el pago.",
+    forStudentPay && event.zelle && !event.zelle_name?.trim() &&
+      "Falta “A nombre de” del Zelle (en “Para los correos”): el correo sale solo con el número.",
     speakerBefore && event.hear_points.length === 0 &&
       "Faltan “lo que los estudiantes quieren escuchar” (en “Para los correos”): esa sección no va a salir.",
     (speakerBefore || kind === "student_week") && noBio.length > 0 &&
@@ -63,6 +66,8 @@ export function EmailComposer({ event, kind, data, db, admin, onClose, only }: {
       "Ningún speaker autorizó mostrar su nombre, así que “Quién va a estar” no sale. Márcalo en la pestaña Speakers.",
     speakerBefore && noLinkedIn > 0 && `${noLinkedIn} estudiante(s) sin LinkedIn: sale solo su nombre.`,
     kind.endsWith("_day") && !event.venue && "Falta el lugar: el recordatorio es el que lleva la dirección.",
+    kind.endsWith("_day") && /^https?:\/\//i.test(event.venue?.trim() ?? "") &&
+      "La dirección es un link: el correo dirá “Ver la ubicación en Google Maps” en vez de la dirección. Escribe la calle y el número en “Para los correos”.",
     !after && ORGANIZERS.length === 0 &&
       "Faltan los WhatsApp de los organizadores (NEXT_PUBLIC_ORGANIZER_WHATSAPP en Vercel): sale sin los botones de WhatsApp.",
   ].filter(Boolean) as string[];

@@ -86,7 +86,9 @@ function Payment({ guest }: { guest: Guest }) {
       {guest.paid ? (
         <p className="body">{t.cfPaid}</p>
       ) : pay.method === "Zelle" ? (
-        <p className="body">${pay.price} USD · Zelle: <strong>{pay.to}</strong> · “{note}”</p>
+        <p className="body">
+          ${pay.price} USD · Zelle: <strong>{pay.to}</strong>{pay.name && <> ({t.cfZelleName} {pay.name})</>} · “{note}”
+        </p>
       ) : (
         <>
           <p className="body">${pay.price} USD · @{pay.to} · “{note}”</p>

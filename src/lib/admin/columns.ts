@@ -88,6 +88,7 @@ export function eventColumns(data: AdminData): Col<EventRow>[] {
     { key: "price_usd", label: "Precio (USD)", type: "int" },
     { key: "venmo_handle", label: "Venmo", type: "text" },
     { key: "zelle", label: "Zelle", type: "text" },
+    { key: "zelle_name", label: "Zelle a nombre de", type: "text", width: 200 },
     {
       key: "id", label: "Speakers confirmados", type: "text", readOnly: true,
       get: (e) => `${count(e.id, ["confirmed"], data.eventSpeakers)} / ${e.speakers_needed}`,

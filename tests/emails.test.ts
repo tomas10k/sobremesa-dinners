@@ -238,6 +238,11 @@ describe("the new emails", () => {
     expect(text).toContain("Ring the bell & go up");
     expect(render("student_day", "s1").html).not.toContain("Ring the bell");
   });
+  it("links a pasted Maps link instead of printing it", () => {
+    const { html } = render("speaker_day", "a", {}, { ...event, venue: "https://share.google/abc123" } as EventRow);
+    expect(html).toContain('href="https://share.google/abc123"');
+    expect(html).toContain(">See the location on Google Maps, Berkeley</a>");
+  });
   it("doesn't repeat the city when the address already has it", () => {
     const { html } = render("speaker_day", "a", {}, { ...event, venue: "100 Example Street, Berkeley, CA" } as EventRow);
     expect(html).toContain(">100 Example Street, Berkeley, CA</a>");
@@ -249,6 +254,16 @@ describe("the new emails", () => {
     const { html } = renderEmail(emailContext("student_day", e, r, d, SITE), defaultDraft({ kind: "student_day", lang: "es" }), ORGS);
     expect(html).toContain("Founder of Co a.");
     expect(html).not.toContain("Speaker b");
+  });
+  it("puts the payment reminder first the day before, with whose Zelle it is", () => {
+    const e = { ...event, zelle: "(555) 010-2030", zelle_name: "Ana Pérez López" } as EventRow;
+    const { html, text } = render("student_day", "s1", {}, e);
+    expect(html.indexOf("Todavía no vemos tu pago")).toBeLessThan(html.indexOf("Cuándo"));
+    expect(html).toContain("A nombre de Ana Pérez López");
+    expect(text).toContain("(555) 010-2030 (A nombre de Ana Pérez López)");
+    const week = render("student_week", "s1", {}, e).html;
+    expect(week.indexOf("Cuándo")).toBeLessThan(week.indexOf("Aparta tu lugar"));
+    expect(render("student_day", "s2", {}, e).html).not.toContain("Todavía no vemos tu pago"); // s2 paid
   });
   it("leaves the photos out when asked to", () => {
     const withPhotos = { ...event, photos: ["https://x.supabase.co/p.jpg"] } as EventRow;
