@@ -125,7 +125,7 @@ export function Dashboard({ data, email, initialTab = "events", initialEvent = n
             {pending.emails.map((d) => (
               <li key={`${d.event.id}-${d.kind}`}>
                 <button className="a-link" onClick={() => openDinner(d.event.id, d.kind)}>
-                  No. {d.event.number} — {KIND_LABEL[d.kind]}: {d.pending} por enviar{d.needsPhotos ? " (sube las fotos primero)" : ""}
+                  No. {d.event.number} — {KIND_LABEL[d.kind]}: {d.pending} por enviar
                 </button>
               </li>
             ))}

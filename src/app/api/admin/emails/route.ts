@@ -1,6 +1,7 @@
 import { requireAdmin } from "@/lib/admin/auth";
 import { invalid, readJson } from "@/lib/api";
 import { loadEmailData } from "@/lib/emails/load";
+import { inviteFor } from "@/lib/emails/invite";
 import { emailContext, recipientsFor } from "@/lib/emails/recipients";
 import { renderEmail } from "@/lib/emails/render";
 import { audienceOf } from "@/lib/emails/schedule";
@@ -10,6 +11,7 @@ import { SITE_URL } from "@/lib/site";
 
 /**
  * Sends one of a dinner's emails to the chosen recipients, or a test copy to the admin.
+ * Speaker emails carry their calendar invitation (see `inviteFor`).
  * Everything is rebuilt from the database here; the browser only says who and the wording.
  */
 export async function POST(req: Request) {
@@ -31,12 +33,15 @@ export async function POST(req: Request) {
 
     if (test) {
       // In the language the admin was looking at, not necessarily the guest's.
-      const sample = render(lang ? { ...chosen[0], lang } : chosen[0]);
-      await sendEmails([{ ...sample, to: auth.email, subject: `[Prueba] ${sample.subject}` }]);
+      const who = lang ? { ...chosen[0], lang } : chosen[0];
+      const sample = render(who);
+      await sendEmails([{
+        ...sample, to: auth.email, subject: `[Prueba] ${sample.subject}`, attachments: inviteFor(kind, event, who, auth.email),
+      }]);
       return Response.json({ sent: 0, test: auth.email });
     }
 
-    const ids = await sendEmails(chosen.map((r) => ({ ...render(r), to: r.email! })));
+    const ids = await sendEmails(chosen.map((r) => ({ ...render(r), to: r.email!, attachments: inviteFor(kind, event, r, r.email!) })));
     const by = audienceOf(kind) === "speakers" ? "speaker_id" : "student_id";
     const [log, saved] = await Promise.all([
       auth.db.from("email_log").insert(chosen.map((r, i) => ({

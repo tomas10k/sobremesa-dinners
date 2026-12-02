@@ -4,16 +4,16 @@ import { useMemo, useState } from "react";
 import type { AdminData, EventRow } from "@/lib/admin/types";
 import { emailContext, recipientsFor } from "@/lib/emails/recipients";
 import { defaultDraft, renderEmail, type Draft } from "@/lib/emails/render";
-import { KIND_LABEL, audienceOf, dueAt, type EmailKind } from "@/lib/emails/schedule";
+import { KIND_LABEL, WITH_INVITE, audienceOf, dueAt, type EmailKind } from "@/lib/emails/schedule";
 import type { Lang } from "@/lib/i18n";
-import { SITE_URL } from "@/lib/site";
+import { ORGANIZERS, SITE_URL } from "@/lib/site";
 import { formatPacific } from "@/lib/tz";
 import type { AdminDb } from "./useAdminDb";
 
 const LANGS: Lang[] = ["es", "en"];
 
 /** Review, edit, preview and send one of a dinner's emails. Nothing goes out without "Enviar". */
-export function EmailComposer({ event, kind, data, db, admin, onClose }: {
+export function EmailComposer({ event, kind, data, db, admin, onClose, only }: {
   event: EventRow;
   kind: EmailKind;
   data: AdminData;
@@ -21,17 +21,22 @@ export function EmailComposer({ event, kind, data, db, admin, onClose }: {
   /** The signed-in admin's email, for "marked as sent by". */
   admin: string;
   onClose: () => void;
+  /** Start with just this person checked (the placeholder, sent from one speaker). */
+  only?: string;
 }) {
   const recipients = useMemo(() => recipientsFor(kind, event, data), [kind, event, data]);
-  const [selected, setSelected] = useState(() => new Set(recipients.filter((r) => r.email && !r.sentAt).map((r) => r.id)));
+  const [selected, setSelected] = useState(() =>
+    new Set(recipients.filter((r) => r.email && (only ? r.id === only : !r.sentAt)).map((r) => r.id)));
   const [drafts, setDrafts] = useState<Record<Lang, Draft>>(() =>
     Object.fromEntries(LANGS.map((lang) => {
       const saved = data.emailDrafts.find((d) => d.event_id === event.id && d.kind === kind && d.lang === lang);
-      return [lang, saved ? { subject: saved.subject, intro: saved.intro } : defaultDraft({ kind, lang })];
+      return [lang, saved
+        ? { subject: saved.subject, intro: saved.intro, recap: saved.recap ?? "", photos: saved.photos ?? true }
+        : defaultDraft({ kind, lang })];
     })) as Record<Lang, Draft>,
   );
   const [editLang, setEditLang] = useState<Lang>(() => (recipients.some((r) => r.lang === "es") || !recipients.length ? "es" : "en"));
-  const [previewId, setPreviewId] = useState(recipients[0]?.id ?? "");
+  const [previewId, setPreviewId] = useState(only ?? recipients[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [phone, setPhone] = useState(false);
 
@@ -42,7 +47,8 @@ export function EmailComposer({ event, kind, data, db, admin, onClose }: {
   const chosen = recipients.filter((r) => selected.has(r.id));
   const due = dueAt(kind, event.starts_at);
 
-  const speakerBefore = kind === "speaker_week" || kind === "speaker_day";
+  const speakerBefore = kind === "speaker_day";
+  const after = kind.endsWith("_after");
   const noBio = ctx ? ctx.speakers.filter((s) => !s.bio).map((s) => s.name.split(" ")[0]) : [];
   const noLinkedIn = ctx ? ctx.students.filter((s) => !s.linkedin_url).length : 0;
   const warnings = [
@@ -57,8 +63,11 @@ export function EmailComposer({ event, kind, data, db, admin, onClose }: {
       "Ningún speaker autorizó mostrar su nombre, así que “Quién va a estar” no sale. Márcalo en la pestaña Speakers.",
     speakerBefore && noLinkedIn > 0 && `${noLinkedIn} estudiante(s) sin LinkedIn: sale solo su nombre.`,
     kind.endsWith("_day") && !event.venue && "Falta el lugar: el recordatorio es el que lleva la dirección.",
-    kind.endsWith("_after") && event.photos.length === 0 && "Todavía no hay fotos de la cena: sube algunas antes de mandar el gracias.",
+    !after && ORGANIZERS.length === 0 &&
+      "Faltan los WhatsApp de los organizadores (NEXT_PUBLIC_ORGANIZER_WHATSAPP en Vercel): sale sin los botones de WhatsApp.",
   ].filter(Boolean) as string[];
+
+  const setDraft = (patch: Partial<Draft>) => setDrafts({ ...drafts, [editLang]: { ...drafts[editLang], ...patch } });
 
   const toggle = (id: string) => {
     const next = new Set(selected);
@@ -121,12 +130,28 @@ export function EmailComposer({ event, kind, data, db, admin, onClose }: {
             <div className="a-grid">
               <label className="span2">Asunto
                 <input value={drafts[editLang].subject} maxLength={200}
-                  onChange={(e) => setDrafts({ ...drafts, [editLang]: { ...drafts[editLang], subject: e.target.value } })} />
+                  onChange={(e) => setDraft({ subject: e.target.value })} />
               </label>
               <label className="span2">Primer párrafo
                 <textarea rows={6} value={drafts[editLang].intro} maxLength={2000}
-                  onChange={(e) => setDrafts({ ...drafts, [editLang]: { ...drafts[editLang], intro: e.target.value } })} />
+                  onChange={(e) => setDraft({ intro: e.target.value })} />
               </label>
+              {after && (
+                <>
+                  <label className="span2">Lo que nos llevamos (opcional)
+                    <textarea rows={6} value={drafts[editLang].recap ?? ""} maxLength={3000}
+                      placeholder="Un resumen corto de la noche: ideas que se quedaron en la mesa. Vacío = no sale."
+                      onChange={(e) => setDraft({ recap: e.target.value })} />
+                  </label>
+                  <label className="a-inline span2">
+                    <input type="checkbox" checked={drafts[editLang].photos !== false} disabled={event.photos.length === 0}
+                      onChange={(e) => setDraft({ photos: e.target.checked })} />
+                    {event.photos.length
+                      ? `Incluir las fotos de la cena (${Math.min(event.photos.length, 9)})`
+                      : "Incluir fotos: todavía no hay (súbelas en “Fotos de la cena” si quieres que salgan)"}
+                  </label>
+                </>
+              )}
               <p className="a-muted span2">
                 {"{name}"} se cambia por el nombre de cada quien, {"{number}"} por el número, {"{topic}"} por el tema
                 y {"{seats}"} por cuántos estudiantes tienen lugar. El resto del correo sale de los datos de la cena.
@@ -159,6 +184,14 @@ export function EmailComposer({ event, kind, data, db, admin, onClose }: {
             {rendered ? (
               <>
                 <p className="a-subject"><span className="a-muted">Asunto:</span> {rendered.subject}</p>
+                {WITH_INVITE.includes(kind) && (
+                  <p className="a-muted">
+                    {kind === "speaker_hold"
+                      ? "Llega como invitación de calendario (Sí / No / Tal vez), con la fecha, la ciudad y los WhatsApp. Sin dirección."
+                      : "Actualiza la invitación que ya tienen en el calendario: ahora con la dirección."}
+                    {" "}Sus respuestas llegan al correo de Sobremesa.
+                  </p>
+                )}
                 <iframe title="Vista previa del correo" srcDoc={rendered.html} sandbox="allow-popups allow-popups-to-escape-sandbox"
                   style={phone ? { width: 390, maxWidth: "100%", alignSelf: "center" } : undefined} />
               </>

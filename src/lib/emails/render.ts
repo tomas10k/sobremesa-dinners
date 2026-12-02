@@ -1,11 +1,12 @@
-import { googleCalendarUrl } from "@/lib/calendar";
 import { dictionaries } from "@/lib/i18n";
+import { ORGANIZERS, whatsappChat, type Organizer } from "@/lib/site";
 import { TZ } from "@/lib/tz";
 import { EMAIL_COPY, EMAIL_LABELS } from "./copy";
 import type { EmailContext } from "./recipients";
 import { dueAt } from "./schedule";
 
-export type Draft = { subject: string; intro: string };
+/** What the admin can edit per dinner, email and language. `recap` and `photos` are for the thank-yous. */
+export type Draft = { subject: string; intro: string; recap?: string; photos?: boolean };
 
 // The look of Daniela's first "You're in": white page, one ink color, bordered boxes,
 // full-width buttons. Email clients ignore most CSS, so it's tables and inline styles.
@@ -32,7 +33,7 @@ const esc = (s: string) =>
 
 export function defaultDraft(ctx: Pick<EmailContext, "kind" | "lang">): Draft {
   const c = EMAIL_COPY[ctx.lang][ctx.kind];
-  return { subject: c.subject, intro: c.intro };
+  return { subject: c.subject, intro: c.intro, recap: "", photos: true };
 }
 
 /** Fills {name}, {number}, {topic} and {seats} (how many students have a seat). */
@@ -106,7 +107,9 @@ const numbered = (items: string[]) =>
   `</table>`;
 
 /** The whole email, as HTML and plain text, for one recipient. */
-export function renderEmail(ctx: EmailContext, draft: Draft): { subject: string; html: string; text: string } {
+export function renderEmail(
+  ctx: EmailContext, draft: Draft, organizers: Organizer[] = ORGANIZERS,
+): { subject: string; html: string; text: string } {
   const L = EMAIL_LABELS[ctx.lang];
   const copy = EMAIL_COPY[ctx.lang][ctx.kind];
   const { event, kind } = ctx;
@@ -161,12 +164,10 @@ export function renderEmail(ctx: EmailContext, draft: Draft): { subject: string;
       const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place!)}`;
       action = button(maps, L.openMaps);
       actionText = `${L.openMaps}: ${maps}\n`;
-    } else if (kind === "speaker_confirmed") {
-      const cal = googleCalendarUrl(event, ctx.lang, ctx.site);
-      if (cal) {
-        action = button(cal, L.addCalendar);
-        actionText = `${L.addCalendar}: ${cal}\n`;
-      }
+    } else if (kind === "speaker_hold") {
+      const page = `${ctx.site}/cena/${event.number}`;
+      action = para(esc(L.holdNote), SOFT) + gap(18) + button(page, L.seeDinner, true);
+      actionText = `${L.holdNote}\n${L.seeDinner}: ${page}\n`;
     }
     add(
       row(gap(28) + box(rows) + (action ? gap(24) + action : "")),
@@ -209,8 +210,8 @@ export function renderEmail(ctx: EmailContext, draft: Draft): { subject: string;
     add(rule + row(label(L.whatsNext) + gap(16) + numbered(items.map(esc))), `\n${L.whatsNext}:\n${items.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n`);
   }
 
-  // ---- what the students want to hear (speakers, a week before and the day before)
-  const speakerBefore = !forStudent && !after && kind !== "speaker_confirmed";
+  // ---- what the students want to hear (speakers, the day before)
+  const speakerBefore = kind === "speaker_day";
   if (speakerBefore && event.hear_points.length) {
     add(
       rule + row(label(L.hear) + gap(16) + numbered(event.hear_points.map(esc))),
@@ -240,10 +241,25 @@ export function renderEmail(ctx: EmailContext, draft: Draft): { subject: string;
     );
   }
 
-  // ---- after: photos, feedback, community
+  // ---- before: a WhatsApp chat with each organizer, to cancel or move something
+  if (!after && organizers.length) {
+    const hello = dictionaries[ctx.lang].calHello(event.number);
+    const chats = organizers.map((o) => ({ name: L.contactButton(o.name), url: whatsappChat(o, hello) }));
+    add(
+      rule + row(label(L.contact) + gap(12) + para(esc(L.contactIntro)) + gap(20) +
+        chats.map((c) => button(c.url, c.name, true)).join(gap(12))),
+      `\n${L.contact} ${L.contactIntro}\n${chats.map((c) => `${c.name}: ${c.url}`).join("\n")}\n`,
+    );
+  }
+
+  // ---- after: what we took away (optional), photos (optional), feedback, community
   if (after) {
     const page = `${ctx.site}/cena/${event.number}`;
-    if (event.photos.length) {
+    const recap = draft.recap?.trim() ? fill(draft.recap.trim(), ctx) : "";
+    if (recap) {
+      add(rule + row(label(L.recap) + gap(12) + paras(recap)), `\n${L.recap}:\n${recap}\n`);
+    }
+    if (event.photos.length && draft.photos !== false) {
       // Every photo (up to 9): the first large, the rest in pairs, resized by the site so the email loads fast.
       const [lead, ...rest] = event.photos.slice(0, MAX_EMAIL_PHOTOS);
       const img = (src: string, w: number) =>

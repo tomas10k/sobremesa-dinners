@@ -2,29 +2,24 @@ import type { Lang } from "@/lib/i18n";
 import type { EmailKind } from "./schedule";
 
 /**
- * Default wording. The subject and the opening paragraph can be edited per dinner
- * in the admin; {name}, {number}, {topic} and {seats} are filled in per recipient.
+ * Default wording. The subject and the opening paragraph (and, in the thank-yous,
+ * a recap of the night) can be edited per dinner in the admin; {name}, {number},
+ * {topic} and {seats} are filled in per recipient.
  */
 type Copy = { subject: string; eyebrow: string; heading: string; intro: string };
 
 const es: Record<EmailKind, Copy> = {
-  speaker_confirmed: {
-    subject: "Confirmado: Sobremesa No. {number}",
-    eyebrow: "Speaker confirmado",
+  speaker_hold: {
+    subject: "Guarda la fecha: Sobremesa No. {number}",
+    eyebrow: "Guarda la fecha",
     heading: "Gracias, {name}.",
-    intro: "Quedaste confirmado como speaker de Sobremesa No. {number}: {topic}. Una semana antes te mandamos todos los detalles: quién va a estar en la mesa y qué quieren escuchar los estudiantes.",
-  },
-  speaker_week: {
-    subject: "La mesa está puesta: Sobremesa No. {number}",
-    eyebrow: "Recordatorio para speakers",
-    heading: "La mesa está puesta, {name}.",
-    intro: "Gracias por sumarte. Aquí está quién va a estar en la mesa y qué les interesa escuchar a los estudiantes.",
+    intro: "Gracias por sumarte como speaker a Sobremesa No. {number}: {topic}. Con esta invitación apartas la fecha en tu calendario. Un día antes te mandamos la dirección, quién más va a estar en la mesa y qué quieren escuchar los estudiantes.",
   },
   speaker_day: {
-    subject: "Mañana: Sobremesa No. {number}",
+    subject: "Mañana: la mesa está puesta, Sobremesa No. {number}",
     eyebrow: "Mañana",
-    heading: "Nos vemos mañana, {name}.",
-    intro: "Te dejamos la dirección y la mesa final, por si algo cambió.",
+    heading: "La mesa está puesta, {name}.",
+    intro: "Nos vemos mañana. Aquí está la dirección, quién más va a estar en la mesa y qué les interesa escuchar a los estudiantes.",
   },
   speaker_after: {
     subject: "Gracias por Sobremesa No. {number}",
@@ -53,23 +48,17 @@ const es: Record<EmailKind, Copy> = {
 };
 
 const en: Record<EmailKind, Copy> = {
-  speaker_confirmed: {
-    subject: "You're confirmed: Sobremesa No. {number}",
-    eyebrow: "Speaker confirmed",
+  speaker_hold: {
+    subject: "Save the date: Sobremesa No. {number}",
+    eyebrow: "Save the date",
     heading: "Thank you, {name}.",
-    intro: "You're confirmed as a speaker for Sobremesa No. {number}: {topic}. A week before, we'll send you the full details: who will be at the table and what the students want to hear.",
-  },
-  speaker_week: {
-    subject: "The table is set: Sobremesa No. {number}",
-    eyebrow: "Speaker reminder",
-    heading: "The table is set, {name}.",
-    intro: "Thank you for joining us. Here is who will be at the table and what the students are curious about.",
+    intro: "Thank you for joining Sobremesa No. {number} as a speaker: {topic}. This invitation holds the date on your calendar. The day before, we'll send you the address, who else will be at the table and what the students want to hear.",
   },
   speaker_day: {
-    subject: "Tomorrow: Sobremesa No. {number}",
+    subject: "Tomorrow: the table is set, Sobremesa No. {number}",
     eyebrow: "Tomorrow",
-    heading: "See you tomorrow, {name}.",
-    intro: "Here's the address and the final table, in case anything changed.",
+    heading: "The table is set, {name}.",
+    intro: "See you tomorrow. Here is the address, who else will be at the table and what the students are curious about.",
   },
   speaker_after: {
     subject: "Thank you for Sobremesa No. {number}",
@@ -102,7 +91,7 @@ export const EMAIL_COPY: Record<Lang, Record<EmailKind, Copy>> = { es, en };
 /** Labels shared by every email. */
 export const EMAIL_LABELS = {
   es: {
-    when: "Cuándo", where: "Dónde", topic: "Tema", openMaps: "Abrir en Maps", addCalendar: "Agregar a mi calendario",
+    when: "Cuándo", where: "Dónde", topic: "Tema", openMaps: "Abrir en Maps",
     whereLater: "Te mandamos la dirección un día antes.",
     whosComing: "Quién va a estar", whatsNext: "Qué sigue",
     nextAddress: (day: string) => `El ${day} te mandamos la dirección.`,
@@ -115,7 +104,12 @@ export const EMAIL_LABELS = {
     payButton: "Pagar por Venmo", payNote: (note: string) => `Pon “${note}” en la nota.`,
     unpaid: "Todavía no vemos tu pago", confirm: "Confirmar mi lugar",
     confirmNote: "Con un clic confirmas tu lugar y agregas la cena a tu calendario. Ahí también puedes contarnos si tienes alguna restricción alimentaria.",
-    photos: "La noche", seeMore: "Ver todas las fotos",
+    photos: "La noche", seeMore: "Ver todas las fotos", recap: "Lo que nos llevamos",
+    seeDinner: "Ver la cena",
+    holdNote: "La invitación ya viene en este correo: acéptala para guardar la fecha en tu calendario.",
+    contact: "¿Algo cambió?",
+    contactIntro: "Si necesitas mover algo o ya no puedes venir, escríbenos directo por WhatsApp.",
+    contactButton: (name: string) => `WhatsApp con ${name}`,
     feedback: "Dos minutos de feedback",
     feedbackIntro: "Si tienes un minuto, nos encantaría saber cómo te fue. Nos ayuda a darle forma a las próximas cenas.",
     feedbackButton: "Compartir feedback",
@@ -128,7 +122,7 @@ export const EMAIL_LABELS = {
     whySpeaker: (n: number) => `Recibiste este correo porque eres speaker de Sobremesa No. ${n}.`,
   },
   en: {
-    when: "When", where: "Where", topic: "Topic", openMaps: "Open in Maps", addCalendar: "Add to my calendar",
+    when: "When", where: "Where", topic: "Topic", openMaps: "Open in Maps",
     whereLater: "We'll send you the address the day before.",
     whosComing: "Who's coming", whatsNext: "What's next",
     nextAddress: (day: string) => `On ${day} we'll send the address.`,
@@ -141,7 +135,12 @@ export const EMAIL_LABELS = {
     payButton: "Pay with Venmo", payNote: (note: string) => `Add “${note}” in the note.`,
     unpaid: "We haven't seen your payment yet", confirm: "Confirm my seat",
     confirmNote: "One tap confirms your seat and adds the dinner to your calendar. You can also tell us about any dietary restrictions there.",
-    photos: "The night", seeMore: "See all the photos",
+    photos: "The night", seeMore: "See all the photos", recap: "What we took away",
+    seeDinner: "See the dinner",
+    holdNote: "The invitation is attached to this email: accept it to hold the date on your calendar.",
+    contact: "Something came up?",
+    contactIntro: "If you need to move something or can no longer make it, message us directly on WhatsApp.",
+    contactButton: (name: string) => `WhatsApp ${name}`,
     feedback: "Two minutes of feedback",
     feedbackIntro: "If you have a minute, we would love to hear how it went for you. It helps us shape the next dinners.",
     feedbackButton: "Share your feedback",

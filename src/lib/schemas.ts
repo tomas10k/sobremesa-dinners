@@ -137,7 +137,13 @@ export const inviteAnswerSchema = z.object({
   website: honeypot,
 });
 
-const draft = z.object({ subject: text(200), intro: text(2000) });
+const draft = z.object({
+  subject: text(200),
+  intro: text(2000),
+  /** Thank-yous only: a short recap of the night, and whether the photos go in. */
+  recap: z.string().trim().max(3000).default(""),
+  photos: z.boolean().default(true),
+});
 
 /** Admin: send one of a dinner's emails to some of its recipients (or a test to yourself). */
 export const sendEmailsSchema = z.object({

@@ -27,6 +27,12 @@ See [`.env.example`](../.env.example). Local values go in `.env.local` (ignored 
 | `ADMIN_EMAILS` | Server only | Comma-separated. Who gets the morning reminder and the reply-to on guest emails |
 | `NEXT_PUBLIC_CONTACT_EMAILS` | Browser + server | Comma-separated. The addresses in the site's footer |
 | `NEXT_PUBLIC_SITE_URL` | Browser + server | Base for links inside emails. Defaults to the live domain |
+| `NEXT_PUBLIC_ORGANIZER_WHATSAPP` | Browser + server | `Name:+phone` pairs, comma-separated. The "WhatsApp" chat buttons in emails and calendar events. Kept out of the repo because it's public |
+| `CALENDAR_ORGANIZER` | Server only | Optional. The organizer of speakers' calendar invitations; their Yes/No replies go there. Defaults to the `EMAIL_FROM` address |
+
+### Receiving speakers' calendar replies
+
+Speakers get their placeholder as a calendar invitation from `hola@sobremesadinners.com`. When they press Yes or No, their calendar emails the reply to that address, so it has to receive mail. Resend only sends, so forward it to both Gmails, for free, with [Cloudflare Email Routing](https://developers.cloudflare.com/email-routing/) or [ImprovMX](https://improvmx.com): add the MX records they give you, then forward `hola@` to both inboxes. Until then, replies bounce (the invitation itself still works).
 
 If a key leaks: rotate it (Supabase → Settings → API, or Resend), update Vercel, redeploy.
 

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { browserClient } from "@/lib/supabase/browser";
 import type { EventRow, EventSpeaker, TableName } from "@/lib/admin/types";
+import type { Draft } from "@/lib/emails/render";
 import { shrinkImage } from "./images";
 
 type PgError = { code?: string; message: string } | null;
@@ -155,7 +156,7 @@ export function useAdminDb() {
     /** Sends one of a dinner's emails (or a test to yourself) through the admin route. */
     sendEmail: async (body: {
       event_id: string; kind: string; recipient_ids: string[];
-      drafts: Record<"es" | "en", { subject: string; intro: string }>; test: boolean; lang?: "es" | "en";
+      drafts: Record<"es" | "en", Draft>; test: boolean; lang?: "es" | "en";
     }) => {
       const res = await fetch("/api/admin/emails", {
         method: "POST",
@@ -180,7 +181,7 @@ export function useAdminDb() {
         `${people.length} marcado(s) como enviados.`,
       ),
 
-    /** One sample of each of the dinner's 7 emails, to both admins only. */
+    /** One sample of each of the dinner's emails, to both admins only. */
     sendSamples: async (eventId: string, lang: "es" | "en") => {
       const res = await fetch("/api/admin/emails/samples", {
         method: "POST",
@@ -194,7 +195,7 @@ export function useAdminDb() {
       return res.ok;
     },
 
-    saveDrafts: (eventId: string, kind: string, drafts: Record<"es" | "en", { subject: string; intro: string }>) =>
+    saveDrafts: (eventId: string, kind: string, drafts: Record<"es" | "en", Draft>) =>
       run(
         db.from("email_drafts").upsert(
           (["es", "en"] as const).map((lang) => ({ event_id: eventId, kind, lang, ...drafts[lang], updated_at: new Date().toISOString() })),

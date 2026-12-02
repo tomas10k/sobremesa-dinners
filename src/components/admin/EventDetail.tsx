@@ -39,7 +39,9 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
   const [applyUrl, setApplyUrl] = useState("");
   const [qr, setQr] = useState("");
   const [openEssay, setOpenEssay] = useState<string | null>(null);
-  const [composing, setComposing] = useState<EmailKind | null>(initialEmail);
+  const [composing, setComposing] = useState<{ kind: EmailKind; only?: string } | null>(initialEmail ? { kind: initialEmail } : null);
+  const holdSentAt = (speakerId: string) =>
+    data.emailLog.find((l) => l.event_id === event.id && l.kind === "speaker_hold" && l.speaker_id === speakerId)?.sent_at ?? null;
   const unpaid = new Set(unpaidStudents(event, data).map((r) => r.id));
   useEffect(() => {
     const url = `${window.location.origin}/estudiante?cena=${event.number}`;
@@ -81,9 +83,9 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
         </div>
 
         <h3>Correos</h3>
-        <EmailsOverview event={event} data={data} onCompose={setComposing} />
+        <EmailsOverview event={event} data={data} onCompose={(kind) => setComposing({ kind })} />
         <div className="a-row">
-          <span className="a-muted">Ver los 7 correos en tu bandeja (solo a ustedes dos):</span>
+          <span className="a-muted">Ver los 6 correos en tu bandeja (solo a ustedes dos):</span>
           {(["es", "en"] as const).map((lang) => (
             <button key={lang} className="a-btn" onClick={() => db.sendSamples(event.id, lang)}>
               Mandarnos muestras ({lang.toUpperCase()})
@@ -108,6 +110,13 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
                 <strong>{speaker!.name}</strong>
                 <span className="a-muted"> · {speaker!.role}, {speaker!.company}</span>
                 {link.source === "form" && <span className="a-tag">pidió esta cena</span>}
+                {link.status === "confirmed" && (
+                  <HoldStatus
+                    sentAt={holdSentAt(link.speaker_id)}
+                    blocked={!event.starts_at ? "la cena no tiene fecha" : !speaker!.email ? "no tiene email" : null}
+                    onSend={() => setComposing({ kind: "speaker_hold", only: link.speaker_id })}
+                  />
+                )}
                 <SpeakerPublic speaker={speaker!} db={db} />
                 <div className="a-public">
                   {data.invites
@@ -207,9 +216,26 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
         </div>
       </aside>
       {composing && (
-        <EmailComposer event={event} kind={composing} data={data} db={db} admin={admin} onClose={() => setComposing(null)} />
+        <EmailComposer event={event} kind={composing.kind} only={composing.only} data={data} db={db} admin={admin} onClose={() => setComposing(null)} />
       )}
     </div>
+  );
+}
+
+/** Whether this speaker already has the calendar placeholder, or a button to send it. */
+function HoldStatus({ sentAt, blocked, onSend }: { sentAt: string | null; blocked: string | null; onSend: () => void }) {
+  if (sentAt) {
+    return (
+      <span className="a-row">
+        <span className="a-tag">placeholder enviado {new Date(sentAt).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}</span>
+        <button className="a-link" onClick={onSend}>Reenviar</button>
+      </span>
+    );
+  }
+  return (
+    <button className="a-btn" disabled={Boolean(blocked)} title={blocked ? `No se puede: ${blocked}.` : undefined} onClick={onSend}>
+      Mandar placeholder
+    </button>
   );
 }
 
@@ -226,13 +252,13 @@ function EmailsOverview({ event, data, onCompose }: { event: EventRow; data: Adm
             <div>
               <strong>{KIND_LABEL[s.kind]}</strong>
               <div className="a-muted">
-                {s.kind === "speaker_confirmed" ? "Al confirmar a cada speaker" : due ? formatPacific(due.toISOString()) : "Cuando la cena tenga fecha"}
+                {s.kind === "speaker_hold" ? "A mano, desde cada speaker (en “Speakers”, abajo)" : due ? formatPacific(due.toISOString()) : "Cuando la cena tenga fecha"}
                 {s.eligible > 0 && ` · ${s.sent} de ${s.eligible} enviados`}
                 {s.noEmail > 0 && ` · ${s.noEmail} sin email`}
               </div>
             </div>
             <div className="a-row">
-              <span className={`a-tag a-state-${s.state}`}>{STATE_LABEL[s.state]}</span>
+              <span className={`a-tag a-state-${s.state}`}>{s.kind === "speaker_hold" && s.state === "due" ? "Pendiente" : STATE_LABEL[s.state]}</span>
               <button className={`a-btn ${s.state === "due" ? "primary" : ""}`} onClick={() => onCompose(s.kind)}>Revisar y enviar</button>
             </div>
           </li>
