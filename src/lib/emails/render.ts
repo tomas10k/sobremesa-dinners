@@ -149,10 +149,19 @@ export function renderEmail(
   if (!after) {
     const date = when(ctx);
     const showAddress = day && Boolean(event.venue);
-    const place = showAddress ? [event.venue, city].filter(Boolean).join(", ") : null;
+    // The venue usually has the city in it already; only add it when it doesn't.
+    const place = showAddress
+      ? (city && !event.venue!.toLowerCase().includes(city.toLowerCase()) ? `${event.venue}, ${city}` : event.venue!)
+      : null;
+    const notes = showAddress ? event.venue_notes?.trim() || null : null;
+    const maps = place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : null;
     const whereText = place ?? [city, L.whereLater].filter(Boolean).join(". ");
     const plain: [string, string][] = [...(date ? [[L.when, date] as [string, string]] : []), [L.where, whereText], [L.topic, topic]];
-    const rows = plain.map(([k, v]) => [k, esc(v)] as [string, string]);
+    // The address itself is the link to Google Maps; how to get in goes under it.
+    const whereHtml = place
+      ? link(maps!, place) + (notes ? `<br><span style="display:inline-block;margin-top:6px;font:400 15px/1.5 ${FONT};color:${SOFT}">${esc(notes)}</span>` : "")
+      : esc(whereText);
+    const rows = plain.map(([k, v]) => [k, k === L.where ? whereHtml : esc(v)] as [string, string]);
 
     let action = "";
     let actionText = "";
@@ -160,10 +169,6 @@ export function renderEmail(
       const url = `${ctx.site}/confirmar/${ctx.code}`;
       action = button(url, L.confirm) + gap(14) + para(esc(L.confirmNote), SOFT);
       actionText = `${L.confirm}: ${url}\n${L.confirmNote}\n`;
-    } else if (showAddress) {
-      const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place!)}`;
-      action = button(maps, L.openMaps);
-      actionText = `${L.openMaps}: ${maps}\n`;
     } else if (kind === "speaker_hold") {
       const page = `${ctx.site}/cena/${event.number}`;
       action = para(esc(L.holdNote), SOFT) + gap(18) + button(page, L.seeDinner, true);
@@ -171,7 +176,7 @@ export function renderEmail(
     }
     add(
       row(gap(28) + box(rows) + (action ? gap(24) + action : "")),
-      `\n${plain.map(([k, v]) => `${k}: ${v}`).join("\n")}\n${actionText}`,
+      `\n${plain.map(([k, v]) => (k === L.where && maps ? `${k}: ${v} (${maps})${notes ? `\n${notes}` : ""}` : `${k}: ${v}`)).join("\n")}\n${actionText}`,
     );
   }
 
@@ -188,9 +193,9 @@ export function renderEmail(
     );
   }
 
-  // ---- who's coming (students, "you're in": the speakers who agreed to be shown)
+  // ---- who's coming (students, before the dinner: the speakers who agreed to be shown, with their bio)
   const shown = ctx.speakers.filter((s) => s.shown);
-  if (kind === "student_week" && shown.length) {
+  if (forStudent && !after && shown.length) {
     add(
       rule + row(label(L.whosComing) + gap(18) + people(shown.map((s) => ({
         name: s.name,
@@ -299,9 +304,9 @@ export function renderEmail(
   return {
     subject,
     text: text.join("\n"),
-    html: `<!doctype html><html lang="${ctx.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><title>${esc(subject)}</title></head>` +
-      `<body style="margin:0;padding:0;background:${WHITE};-webkit-text-size-adjust:100%"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${WHITE}"><tr><td align="center" style="padding:36px 20px 40px">` +
-      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">${html.join("")}</table>` +
+    html: `<!doctype html><html lang="${ctx.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><meta name="x-apple-disable-message-reformatting"><title>${esc(subject)}</title></head>` +
+      `<body style="margin:0;padding:0;width:100%;background:${WHITE};-webkit-text-size-adjust:100%"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${WHITE}"><tr><td align="center" style="padding:36px 16px 40px">` +
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;table-layout:fixed;word-wrap:break-word;overflow-wrap:anywhere">${html.join("")}</table>` +
       `</td></tr></table></body></html>`,
   };
 }

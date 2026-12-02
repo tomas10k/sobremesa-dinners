@@ -9,6 +9,8 @@ export type EventRow = {
   starts_at: string | null;
   city: "berkeley" | "sf" | null;
   venue: string | null;
+  /** How to get in (buzzer, floor, parking). Private, like the venue. */
+  venue_notes: string | null;
   sponsor: string | null;
   status: "draft" | "upcoming" | "past";
   applications_open: boolean;

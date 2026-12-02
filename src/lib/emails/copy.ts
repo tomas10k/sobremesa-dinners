@@ -92,7 +92,7 @@ export const EMAIL_COPY: Record<Lang, Record<EmailKind, Copy>> = { es, en };
 /** Labels shared by every email. */
 export const EMAIL_LABELS = {
   es: {
-    when: "Cuándo", where: "Dónde", topic: "Tema", openMaps: "Abrir en Maps",
+    when: "Cuándo", where: "Dónde", topic: "Tema",
     whereLater: "Te mandamos la dirección un día antes.",
     whosComing: "Quién va a estar", whatsNext: "Qué sigue",
     nextAddress: (day: string) => `El ${day} te mandamos la dirección.`,
@@ -123,7 +123,7 @@ export const EMAIL_LABELS = {
     whySpeaker: (n: number) => `Recibiste este correo porque eres speaker de Sobremesa No. ${n}.`,
   },
   en: {
-    when: "When", where: "Where", topic: "Topic", openMaps: "Open in Maps",
+    when: "When", where: "Where", topic: "Topic",
     whereLater: "We'll send you the address the day before.",
     whosComing: "Who's coming", whatsNext: "What's next",
     nextAddress: (day: string) => `On ${day} we'll send the address.`,

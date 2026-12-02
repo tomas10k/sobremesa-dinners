@@ -80,6 +80,7 @@ export function eventColumns(data: AdminData): Col<EventRow>[] {
     { key: "starts_at", label: "Fecha y hora (PT)", type: "datetime", width: 190 },
     { key: "city", label: "Ciudad", type: "select", options: CITY_OPTS, filter: true },
     { key: "venue", label: "Lugar (privado)", type: "text", width: 180 },
+    { key: "venue_notes", label: "Notas para llegar (privado)", type: "text", width: 180 },
     { key: "sponsor", label: "Sponsor", type: "text" },
     { key: "status", label: "Estado", type: "select", options: EVENT_STATUS, filter: true },
     { key: "applications_open", label: "Aplicaciones abiertas", type: "bool", filter: true },

@@ -93,7 +93,7 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
           ))}
         </div>
         <h3>Para los correos</h3>
-        <EmailFields key={`${event.id}-${event.price_usd}-${event.venmo_handle}-${event.zelle}-${event.hear_points.join("|")}-${event.whatsapp_on}-${event.whatsapp_url}`} event={event} data={data} db={db} />
+        <EmailFields key={`${event.id}-${event.venue}-${event.venue_notes}-${event.price_usd}-${event.venmo_handle}-${event.zelle}-${event.hear_points.join("|")}-${event.whatsapp_on}-${event.whatsapp_url}`} event={event} data={data} db={db} />
 
         <h3>Página pública</h3>
         <DescriptionEditor key={event.id} event={event} db={db} />
@@ -275,6 +275,8 @@ function EmailFields({ event, data, db }: { event: EventRow; data: AdminData; db
   // Usually the same from one dinner to the next: start from the last one that had it.
   const [zelle, setZelle] = useState(event.zelle ?? data.events.find((e) => e.zelle)?.zelle ?? "");
   const [points, setPoints] = useState(() => Array.from({ length: 3 }, (_, i) => event.hear_points[i] ?? ""));
+  const [venue, setVenue] = useState(event.venue ?? "");
+  const [notes, setNotes] = useState(event.venue_notes ?? "");
   // The community link rarely changes: start from the last dinner that had one.
   const lastLink = data.events.find((e) => e.whatsapp_url)?.whatsapp_url ?? "";
   const [waOn, setWaOn] = useState(event.whatsapp_on);
@@ -282,6 +284,8 @@ function EmailFields({ event, data, db }: { event: EventRow; data: AdminData; db
   const handles = [...new Set(data.events.map((e) => e.venmo_handle).filter(Boolean))] as string[];
   const cleanVenmo = venmo.trim().replace(/^@/, "");
   const next = {
+    venue: venue.trim() || null,
+    venue_notes: notes.trim() || null,
     price_usd: price.trim() === "" ? null : Number(price),
     venmo_handle: cleanVenmo || null,
     zelle: zelle.trim() || null,
@@ -290,11 +294,18 @@ function EmailFields({ event, data, db }: { event: EventRow; data: AdminData; db
     whatsapp_url: waUrl.trim() || null,
   };
   const changed =
+    next.venue !== event.venue || next.venue_notes !== event.venue_notes ||
     next.price_usd !== event.price_usd || next.venmo_handle !== event.venmo_handle || next.zelle !== event.zelle ||
     JSON.stringify(next.hear_points) !== JSON.stringify(event.hear_points) ||
     next.whatsapp_on !== event.whatsapp_on || next.whatsapp_url !== event.whatsapp_url;
   return (
     <div className="a-grid">
+      <label className="span2">Dirección (va en los correos del día antes, con link a Google Maps)
+        <input value={venue} maxLength={200} onChange={(e) => setVenue(e.target.value)} placeholder="100 Example Street, San Francisco, CA" />
+      </label>
+      <label className="span2">Notas para llegar (opcional)
+        <input value={notes} maxLength={300} onChange={(e) => setNotes(e.target.value)} placeholder="Toca el timbre de Sobremesa; estamos en el 2o piso." />
+      </label>
       <label>Precio por estudiante (USD)
         <input type="number" min={0} max={500} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="18" />
       </label>

@@ -228,6 +228,28 @@ describe("the new emails", () => {
     expect(render("speaker_after", "a", { recap: "We talked about {topic}." }).html).toContain("We talked about Entrepreneurship as a Latino.");
     expect(render("speaker_after", "a", { recap: "  " }).html).not.toContain("What we took away");
   });
+  it("links the address itself to Google Maps, with the notes on how to get in under it", () => {
+    const e = { ...event, venue_notes: "Ring the bell & go up" } as EventRow;
+    const { html, text } = render("student_day", "s1", {}, e);
+    expect(html).toContain('href="https://www.google.com/maps/search/?api=1&amp;query=100%20Example%20Street%2C%20Berkeley"');
+    expect(html).toContain(">100 Example Street, Berkeley</a>");
+    expect(html).toContain("Ring the bell &amp; go up");
+    expect(html).not.toContain("Abrir en Maps");
+    expect(text).toContain("Ring the bell & go up");
+    expect(render("student_day", "s1").html).not.toContain("Ring the bell");
+  });
+  it("doesn't repeat the city when the address already has it", () => {
+    const { html } = render("speaker_day", "a", {}, { ...event, venue: "100 Example Street, Berkeley, CA" } as EventRow);
+    expect(html).toContain(">100 Example Street, Berkeley, CA</a>");
+  });
+  it("tells students the day before who's coming, with their bio", () => {
+    const e = event;
+    const d = data({ speakers: [speaker("a", { public_profile: true, bio: "Founder of Co a." }), speaker("b"), speaker("c", { email: null })] });
+    const r = recipientsFor("student_day", e, d)[0];
+    const { html } = renderEmail(emailContext("student_day", e, r, d, SITE), defaultDraft({ kind: "student_day", lang: "es" }), ORGS);
+    expect(html).toContain("Founder of Co a.");
+    expect(html).not.toContain("Speaker b");
+  });
   it("leaves the photos out when asked to", () => {
     const withPhotos = { ...event, photos: ["https://x.supabase.co/p.jpg"] } as EventRow;
     expect(render("student_after", "s1", {}, withPhotos).html).toContain("p.jpg");

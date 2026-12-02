@@ -58,7 +58,7 @@ export type EmailContext = {
   paid: boolean;
   event: Pick<
     EventRow,
-    | "number" | "title_es" | "title_en" | "starts_at" | "city" | "venue" | "hear_points" | "photos"
+    | "number" | "title_es" | "title_en" | "starts_at" | "city" | "venue" | "venue_notes" | "hear_points" | "photos"
     | "price_usd" | "venmo_handle" | "zelle" | "whatsapp_on" | "whatsapp_url"
   >;
   /** Confirmed speakers, without the recipient. `shown`: they agreed to appear publicly. */

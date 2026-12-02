@@ -7,6 +7,8 @@ export type CalendarDinner = {
   starts_at: string | null;
   city: "berkeley" | "sf" | null;
   venue?: string | null;
+  /** How to get in; only with the venue. */
+  venue_notes?: string | null;
 };
 
 const DINNER_MS = 2.5 * 60 * 60 * 1000;
@@ -27,6 +29,7 @@ export function calendarDetails(e: CalendarDinner, lang: Lang, site: string, htm
   const page = `${site}/cena/${e.number}`;
   const lines = [html ? `${t.calMore} ${a(page, page.replace(/^https?:\/\/(www\.)?/, ""))}` : `${t.calMore} ${page}`];
   if (!e.venue) lines.push(t.calAddressLater);
+  else if (e.venue_notes?.trim()) lines.push(e.venue_notes.trim());
   if (organizers.length) {
     lines.push("", t.calCancel, ...organizers.map((o) => a(whatsappChat(o, t.calHello(e.number)), `${t.calChat} ${o.name}`)));
   }
