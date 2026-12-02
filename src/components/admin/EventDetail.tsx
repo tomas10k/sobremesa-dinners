@@ -303,6 +303,9 @@ function EmailFields({ event, data, db }: { event: EventRow; data: AdminData; db
       <label className="span2">Dirección (va en los correos del día antes, con link a Google Maps)
         <input value={venue} maxLength={200} onChange={(e) => setVenue(e.target.value)} placeholder="100 Example Street, San Francisco, CA" />
       </label>
+      {/^https?:\/\//i.test(venue.trim()) && (
+        <p className="a-warn span2">Escribe la dirección (calle y número), no el link: el link a Google Maps se arma solo a partir de la dirección.</p>
+      )}
       <label className="span2">Notas para llegar (opcional)
         <input value={notes} maxLength={300} onChange={(e) => setNotes(e.target.value)} placeholder="Toca el timbre de Sobremesa; estamos en el 2o piso." />
       </label>

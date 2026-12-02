@@ -63,6 +63,8 @@ export function EmailComposer({ event, kind, data, db, admin, onClose, only }: {
       "Ningún speaker autorizó mostrar su nombre, así que “Quién va a estar” no sale. Márcalo en la pestaña Speakers.",
     speakerBefore && noLinkedIn > 0 && `${noLinkedIn} estudiante(s) sin LinkedIn: sale solo su nombre.`,
     kind.endsWith("_day") && !event.venue && "Falta el lugar: el recordatorio es el que lleva la dirección.",
+    kind.endsWith("_day") && /^https?:\/\//i.test(event.venue?.trim() ?? "") &&
+      "La dirección es un link: el correo dirá “Ver la ubicación en Google Maps” en vez de la dirección. Escribe la calle y el número en “Para los correos”.",
     !after && ORGANIZERS.length === 0 &&
       "Faltan los WhatsApp de los organizadores (NEXT_PUBLIC_ORGANIZER_WHATSAPP en Vercel): sale sin los botones de WhatsApp.",
   ].filter(Boolean) as string[];

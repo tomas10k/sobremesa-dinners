@@ -238,6 +238,11 @@ describe("the new emails", () => {
     expect(text).toContain("Ring the bell & go up");
     expect(render("student_day", "s1").html).not.toContain("Ring the bell");
   });
+  it("links a pasted Maps link instead of printing it", () => {
+    const { html } = render("speaker_day", "a", {}, { ...event, venue: "https://share.google/abc123" } as EventRow);
+    expect(html).toContain('href="https://share.google/abc123"');
+    expect(html).toContain(">See the location on Google Maps, Berkeley</a>");
+  });
   it("doesn't repeat the city when the address already has it", () => {
     const { html } = render("speaker_day", "a", {}, { ...event, venue: "100 Example Street, Berkeley, CA" } as EventRow);
     expect(html).toContain(">100 Example Street, Berkeley, CA</a>");

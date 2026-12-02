@@ -149,12 +149,14 @@ export function renderEmail(
   if (!after) {
     const date = when(ctx);
     const showAddress = day && Boolean(event.venue);
+    // If someone pasted a Maps link instead of the address, link it rather than print it.
+    const venueLink = showAddress && /^https?:\/\//i.test(event.venue!.trim()) ? event.venue!.trim() : null;
     // The venue usually has the city in it already; only add it when it doesn't.
-    const place = showAddress
-      ? (city && !event.venue!.toLowerCase().includes(city.toLowerCase()) ? `${event.venue}, ${city}` : event.venue!)
-      : null;
+    const place = !showAddress ? null
+      : venueLink ? [L.seeOnMaps, city].filter(Boolean).join(", ")
+      : city && !event.venue!.toLowerCase().includes(city.toLowerCase()) ? `${event.venue}, ${city}` : event.venue!;
     const notes = showAddress ? event.venue_notes?.trim() || null : null;
-    const maps = place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : null;
+    const maps = venueLink ?? (place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : null);
     const whereText = place ?? [city, L.whereLater].filter(Boolean).join(". ");
     const plain: [string, string][] = [...(date ? [[L.when, date] as [string, string]] : []), [L.where, whereText], [L.topic, topic]];
     // The address itself is the link to Google Maps; how to get in goes under it.
