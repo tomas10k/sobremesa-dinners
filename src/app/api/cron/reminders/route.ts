@@ -26,7 +26,7 @@ export async function GET(req: Request) {
     `${SITE_URL}/admin?cena=${eventId}${kind ? `&correo=${kind}` : ""}`;
   const lines = [
     ...emails.map((d) => ({
-      text: `No. ${d.event.number} — ${KIND_LABEL[d.kind]}: ${d.pending} por enviar${d.needsPhotos ? " (sube las fotos primero)" : ""}`,
+      text: `No. ${d.event.number} — ${KIND_LABEL[d.kind]}: ${d.pending} por enviar`,
       href: open(d.event.id, d.kind),
     })),
     ...unpaid.map(({ event, student }) => ({

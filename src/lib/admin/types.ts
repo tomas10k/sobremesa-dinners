@@ -160,6 +160,8 @@ export type EmailDraftRow = {
   lang: "es" | "en";
   subject: string;
   intro: string;
+  recap: string;
+  photos: boolean;
   updated_at: string;
 };
 

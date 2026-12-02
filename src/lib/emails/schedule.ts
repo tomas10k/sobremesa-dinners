@@ -1,21 +1,25 @@
 import { isoToPacificInput, pacificInputToISO } from "@/lib/tz";
 
-/** Every email in a dinner's life, in the order they go out. */
+/**
+ * Every email in a dinner's life, in the order they go out: three for speakers,
+ * three for students. The placeholder is sent by hand, one speaker at a time.
+ */
 export const EMAIL_KINDS = [
-  "speaker_confirmed", "speaker_week", "student_week",
-  "speaker_day", "student_day", "speaker_after", "student_after",
+  "speaker_hold", "student_week", "speaker_day", "student_day", "speaker_after", "student_after",
 ] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
 
 export const audienceOf = (kind: EmailKind) => (kind.startsWith("speaker") ? "speakers" : "students");
 
+/** Emails that also carry a calendar invitation (speakers: the placeholder, then its update with the address). */
+export const WITH_INVITE: EmailKind[] = ["speaker_hold", "speaker_day"];
+
 export const KIND_LABEL: Record<EmailKind, string> = {
-  speaker_confirmed: "Speakers · Confirmación",
-  speaker_week: "Speakers · La mesa está puesta (7 días antes)",
-  speaker_day: "Speakers · Recordatorio con dirección (24 h antes)",
+  speaker_hold: "Speakers · Placeholder en el calendario (a mano)",
+  speaker_day: "Speakers · La mesa está puesta, con dirección (día antes)",
   speaker_after: "Speakers · Gracias + feedback (día después)",
-  student_week: "Estudiantes · Tienes lugar + Venmo (7 días antes)",
-  student_day: "Estudiantes · Recordatorio con dirección (día antes, 10 am)",
+  student_week: "Estudiantes · Tienes lugar + pago (7 días antes)",
+  student_day: "Estudiantes · Recordatorio con dirección (día antes)",
   student_after: "Estudiantes · Gracias + feedback (día después)",
 };
 
@@ -31,13 +35,12 @@ function pacificDayAt(startsAt: string, days: number, hour: number): Date {
   return new Date(pacificInputToISO(`${day}T${String(hour).padStart(2, "0")}:00`)!);
 }
 
-/** When an email should go out, or null if it goes out on confirmation (or there's no date yet). */
+/** When an email should go out, or null if it's sent by hand (or there's no date yet). */
 export function dueAt(kind: EmailKind, startsAt: string | null): Date | null {
-  if (!startsAt || kind === "speaker_confirmed") return null;
+  if (!startsAt || kind === "speaker_hold") return null;
   switch (kind) {
-    case "speaker_week":
     case "student_week": return pacificDayAt(startsAt, -7, 9);
-    case "speaker_day": return new Date(Date.parse(startsAt) - DAY);
+    case "speaker_day":
     case "student_day": return pacificDayAt(startsAt, -1, 10);
     case "speaker_after":
     case "student_after": return pacificDayAt(startsAt, 1, 8);
@@ -57,7 +60,7 @@ export function emailState(
 ): EmailState {
   if (eligible === 0) return "none";
   if (sent >= eligible) return "done";
-  if (kind === "speaker_confirmed") {
+  if (kind === "speaker_hold") {
     return startsAt && now.getTime() > Date.parse(startsAt) ? "missed" : "due";
   }
   const due = dueAt(kind, startsAt);

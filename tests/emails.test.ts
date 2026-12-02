@@ -36,43 +36,42 @@ const data = (over: Partial<EmailData> = {}): EmailData => ({
 
 describe("dueAt", () => {
   it("puts each email at its moment, in Pacific time", () => {
-    expect(dueAt("speaker_week", STARTS)?.toISOString()).toBe("2026-11-10T17:00:00.000Z"); // Nov 10, 9am
-    expect(dueAt("student_week", STARTS)?.toISOString()).toBe("2026-11-10T17:00:00.000Z");
-    expect(dueAt("speaker_day", STARTS)?.toISOString()).toBe("2026-11-17T03:00:00.000Z"); // 24 h before
+    expect(dueAt("student_week", STARTS)?.toISOString()).toBe("2026-11-10T17:00:00.000Z"); // Nov 10, 9am
+    expect(dueAt("speaker_day", STARTS)?.toISOString()).toBe("2026-11-16T18:00:00.000Z"); // Nov 16, 10am
     expect(dueAt("student_day", STARTS)?.toISOString()).toBe("2026-11-16T18:00:00.000Z"); // Nov 16, 10am
     expect(dueAt("student_after", STARTS)?.toISOString()).toBe("2026-11-18T16:00:00.000Z"); // Nov 18, 8am
   });
   it("keeps 9am a week before when daylight saving changes in between", () => {
     // Nov 3, 2026, 7pm PST; a week earlier is still daylight time (UTC-7).
-    expect(dueAt("speaker_week", "2026-11-04T03:00:00.000Z")?.toISOString()).toBe("2026-10-27T16:00:00.000Z");
+    expect(dueAt("student_week", "2026-11-04T03:00:00.000Z")?.toISOString()).toBe("2026-10-27T16:00:00.000Z");
   });
-  it("has no date for the confirmation, or for dinners without a date", () => {
-    expect(dueAt("speaker_confirmed", STARTS)).toBeNull();
-    expect(dueAt("speaker_week", null)).toBeNull();
+  it("has no date for the placeholder (sent by hand), or for dinners without a date", () => {
+    expect(dueAt("speaker_hold", STARTS)).toBeNull();
+    expect(dueAt("speaker_day", null)).toBeNull();
   });
 });
 
 describe("emailState", () => {
   const at = (iso: string) => new Date(iso);
   it("waits, then is due, then done", () => {
-    expect(emailState("speaker_week", STARTS, 3, 0, at("2026-11-09T12:00:00Z"))).toBe("waiting");
-    expect(emailState("speaker_week", STARTS, 3, 1, at("2026-11-10T18:00:00Z"))).toBe("due");
-    expect(emailState("speaker_week", STARTS, 3, 3, at("2026-11-10T18:00:00Z"))).toBe("done");
+    expect(emailState("student_week", STARTS, 3, 0, at("2026-11-09T12:00:00Z"))).toBe("waiting");
+    expect(emailState("student_week", STARTS, 3, 1, at("2026-11-10T18:00:00Z"))).toBe("due");
+    expect(emailState("student_week", STARTS, 3, 3, at("2026-11-10T18:00:00Z"))).toBe("done");
   });
   it("stops flagging reminders once the dinner started, and thank-yous after two weeks", () => {
     expect(emailState("student_day", STARTS, 2, 0, at("2026-11-18T05:00:00Z"))).toBe("missed");
     expect(emailState("student_after", STARTS, 2, 0, at("2026-11-20T12:00:00Z"))).toBe("due");
     expect(emailState("student_after", STARTS, 2, 0, at("2026-12-10T12:00:00Z"))).toBe("missed");
-    expect(emailState("speaker_confirmed", STARTS, 1, 0, at("2026-11-19T12:00:00Z"))).toBe("missed");
+    expect(emailState("speaker_hold", STARTS, 1, 0, at("2026-11-19T12:00:00Z"))).toBe("missed");
   });
   it("has nothing to do without recipients", () => {
-    expect(emailState("speaker_week", STARTS, 0, 0)).toBe("none");
+    expect(emailState("speaker_day", STARTS, 0, 0)).toBe("none");
   });
 });
 
 describe("recipientsFor", () => {
   it("emails confirmed speakers only, and lists those without an email", () => {
-    const r = recipientsFor("speaker_week", event, data());
+    const r = recipientsFor("speaker_day", event, data());
     expect(r.map((x) => x.id)).toEqual(["a", "b", "c"]);
     expect(r.find((x) => x.id === "c")?.email).toBeNull();
   });
@@ -89,12 +88,12 @@ describe("recipientsFor", () => {
 describe("emailContext", () => {
   it("leaves the recipient out of their fellow speakers", () => {
     const d = data();
-    const ctx = emailContext("speaker_week", event, recipientsFor("speaker_week", event, d)[0], d, SITE);
+    const ctx = emailContext("speaker_day", event, recipientsFor("speaker_day", event, d)[0], d, SITE);
     expect(ctx.speakers.map((s) => s.name)).toEqual(["Speaker b", "Speaker c"]);
   });
   it("lists accepted students with their LinkedIn, not the waitlist", () => {
     const d = data();
-    const ctx = emailContext("speaker_week", event, recipientsFor("speaker_week", event, d)[0], d, SITE);
+    const ctx = emailContext("speaker_day", event, recipientsFor("speaker_day", event, d)[0], d, SITE);
     expect(ctx.students.find((s) => s.name === "Student s1")?.linkedin_url).toContain("linkedin.com");
     expect(ctx.students.find((s) => s.name === "Student s2")?.linkedin_url).toBeNull();
     expect(ctx.students.some((s) => s.name === "Student s3")).toBe(false);
@@ -110,9 +109,9 @@ describe("renderEmail", () => {
 
   it("fills the name and number, in the recipient's language", () => {
     const es = render("student_week", "s1");
-    expect(es.subject).toBe("Tienes lugar en Sobremesa No. 1");
+    expect(es.subject).toBe("You're in: Sobremesa No. 1"); // subjects are always in English
     expect(es.html).toContain("Tienes lugar, Student.");
-    expect(render("speaker_week", "a").subject).toBe("The table is set: Sobremesa No. 1");
+    expect(render("speaker_day", "a").subject).toBe("Tomorrow: the table is set, Sobremesa No. 1");
   });
   it("asks for payment and confirmation in “you're in”", () => {
     const { html, text } = render("student_week", "s1");
@@ -125,7 +124,8 @@ describe("renderEmail", () => {
     expect(render("student_day", "s2").html).not.toContain("Todavía no vemos tu pago");
   });
   it("sends the address only the day before", () => {
-    expect(render("speaker_week", "a").html).not.toContain("100 Example Street");
+    expect(render("speaker_hold", "a").html).not.toContain("100 Example Street");
+    expect(render("student_week", "s1").html).not.toContain("100 Example Street");
     expect(render("speaker_day", "a").html).toContain("100 Example Street");
     expect(render("student_day", "s1").html).toContain("100 Example Street");
   });
@@ -183,11 +183,55 @@ describe("renderEmail", () => {
   });
   it("escapes what people typed", () => {
     const d = data({ speakers: [speaker("a", { name: "<b>Ana</b>" }), speaker("b", { bio: "R&D <script>" })] });
-    const r = recipientsFor("speaker_week", event, d)[0];
-    const { html } = renderEmail(emailContext("speaker_week", event, r, d, SITE), defaultDraft({ kind: "speaker_week", lang: "en" }));
+    const r = recipientsFor("speaker_day", event, d)[0];
+    const { html } = renderEmail(emailContext("speaker_day", event, r, d, SITE), defaultDraft({ kind: "speaker_day", lang: "en" }));
     expect(html).not.toContain("<script>");
     expect(html).toContain("R&amp;D &lt;script&gt;");
     expect(html).toContain("&lt;b&gt;Ana&lt;/b&gt;");
+  });
+});
+
+describe("the new emails", () => {
+  const ORGS = [{ name: "Ana", phone: "15550102030" }, { name: "Luis", phone: "15550104050" }];
+  const render = (kind: Parameters<typeof recipientsFor>[0], who: string, draft = {}, e: EventRow = event) => {
+    const d = data({ events: [e] });
+    const r = recipientsFor(kind, e, d).find((x) => x.id === who)!;
+    const ctx = emailContext(kind, e, r, d, SITE);
+    return renderEmail(ctx, { ...defaultDraft(ctx), ...draft }, ORGS);
+  };
+
+  it("the placeholder has the date, the city and the dinner's page, and nothing about the table", () => {
+    const { html, subject } = render("speaker_hold", "a");
+    expect(subject).toBe("Save the date: Sobremesa No. 1");
+    expect(html).toContain("Berkeley");
+    expect(html).toContain(`${SITE}/cena/1`);
+    expect(html).not.toContain("How you made the leap");
+    expect(html).not.toContain("Student s1");
+  });
+  it("the day-before speaker email has the address, the other speakers, the students and what they want to hear", () => {
+    const { html } = render("speaker_day", "a");
+    expect(html).toContain("100 Example Street");
+    expect(html).toContain("Speaker b");
+    expect(html).toContain("Student s1");
+    expect(html).toContain("How you made the leap");
+  });
+  it("puts a WhatsApp chat with each organizer in the emails before the dinner, not after", () => {
+    for (const kind of ["speaker_hold", "speaker_day"] as const) {
+      const { html } = render(kind, "a");
+      expect(html).toContain("https://wa.me/15550102030?text=");
+      expect(html).toContain("WhatsApp Luis");
+    }
+    expect(render("student_day", "s1").html).toContain("WhatsApp con Ana");
+    expect(render("student_after", "s1").html).not.toContain("wa.me");
+  });
+  it("adds the recap to a thank-you only when there is one", () => {
+    expect(render("speaker_after", "a", { recap: "We talked about {topic}." }).html).toContain("We talked about Entrepreneurship as a Latino.");
+    expect(render("speaker_after", "a", { recap: "  " }).html).not.toContain("What we took away");
+  });
+  it("leaves the photos out when asked to", () => {
+    const withPhotos = { ...event, photos: ["https://x.supabase.co/p.jpg"] } as EventRow;
+    expect(render("student_after", "s1", {}, withPhotos).html).toContain("p.jpg");
+    expect(render("student_after", "s1", { photos: false }, withPhotos).html).not.toContain("p.jpg");
   });
 });
 
@@ -202,6 +246,8 @@ describe("reminders to the admins", () => {
   });
   it("lists what's due today across dinners", () => {
     const { emails } = dueToday(data(), new Date("2026-11-10T18:00:00Z"));
-    expect(emails.map((e) => e.kind).sort()).toEqual(["speaker_confirmed", "speaker_week", "student_week"]);
+    // The placeholder goes out by hand, so the reminder leaves it out.
+    expect(emails.map((e) => e.kind)).toEqual(["student_week"]);
+    expect(dueToday(data(), new Date("2026-11-16T19:00:00Z")).emails.map((e) => e.kind).sort()).toEqual(["speaker_day", "student_day", "student_week"]);
   });
 });

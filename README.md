@@ -25,7 +25,7 @@ I built this site to take on the tedious administrative parts of planning recurr
   <img src="docs/screenshots/thank-you.jpg" alt="The thank-you email with photos from the dinner" width="40%">
 </p>
 
-**Seven emails per dinner.** Each guest gets the right email at the right time: a confirmation for speakers, the details a week before (with a Venmo link for students), the address the day before, and photos plus a feedback form at 8am the next morning. The admins edit the subject and opening paragraph in both languages, preview it as any recipient, and send it. The rest of each email is built from the dinner's data.
+**Three emails per guest.** Speakers get a calendar placeholder (date, city and WhatsApp buttons to reach us), the full table and the address the day before (it also updates the calendar event), and a thank-you. Students get "you're in" a week before (with payment and an add-to-calendar link), the address the day before, and a thank-you. The thank-yous carry an optional recap of the night, photos and a feedback form. The admins edit the subject and opening paragraph in both languages, preview it as any recipient, and send it. The rest of each email is built from the dinner's data.
 
 <p>
   <img src="docs/screenshots/admin-composer.jpg" alt="The email composer with a live preview" width="62%">

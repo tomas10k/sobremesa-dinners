@@ -28,18 +28,16 @@ export function unpaidStudents(event: EventRow, data: EmailData, now = new Date(
   );
 }
 
-export type DueItem = { event: EventRow; kind: EmailKind; pending: number; needsPhotos: boolean };
+export type DueItem = { event: EventRow; kind: EmailKind; pending: number };
 
 /** Everything to act on today, across dinners: for the morning reminder and the admin badge. */
 export function dueToday(data: EmailData, now = new Date()) {
   const live = data.events.filter((e) => e.status !== "draft");
   const emails: DueItem[] = live.flatMap((event) =>
     eventEmailStatus(event, data, now)
-      .filter((s) => s.state === "due")
-      .map((s) => ({
-        event, kind: s.kind, pending: s.eligible - s.sent,
-        needsPhotos: s.kind.endsWith("_after") && event.photos.length === 0,
-      })),
+      // The placeholder goes out by hand, from each speaker; it's tracked, not reminded.
+      .filter((s) => s.state === "due" && s.kind !== "speaker_hold")
+      .map((s) => ({ event, kind: s.kind, pending: s.eligible - s.sent })),
   );
   const unpaid = live.flatMap((event) => unpaidStudents(event, data, now).map((student) => ({ event, student })));
   return { emails, unpaid };

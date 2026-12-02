@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/admin/auth";
 import { invalid, notConfigured, readJson } from "@/lib/api";
 import type { EventRow } from "@/lib/admin/types";
 import { loadEmailData } from "@/lib/emails/load";
+import { inviteFor } from "@/lib/emails/invite";
 import { emailContext, recipientsFor, type Recipient } from "@/lib/emails/recipients";
 import { defaultDraft, renderEmail } from "@/lib/emails/render";
 import { EMAIL_KINDS } from "@/lib/emails/schedule";
@@ -21,6 +22,10 @@ const EXAMPLE = {
   price_usd: 18,
   venmo_handle: "TU-VENMO",
   whatsapp_url: "https://chat.whatsapp.com/EJEMPLO",
+  recap: {
+    es: "Aquí va un resumen corto de la noche: lo que más se quedó en la mesa. Se escribe en cada correo de gracias y es opcional.",
+    en: "A short recap of the night goes here: what stayed with the table. You write it in each thank-you email, and it's optional.",
+  },
   hear_points: [
     "How you made the leap into founding: from a job or a venture fund to your own company.",
     "What it is really like to build in the US as a Latino or an immigrant: the networks, and what turned into an advantage.",
@@ -29,7 +34,7 @@ const EXAMPLE = {
 };
 
 /**
- * Sends Daniela and Tomás one sample of each of a dinner's 7 emails, as a real
+ * Sends Daniela and Tomás one sample of each of a dinner's emails, as a real
  * guest would get them, in one language. Nothing reaches guests and nothing is logged.
  * Callable from the admin, or with the cron secret.
  */
@@ -64,7 +69,7 @@ export async function POST(req: Request) {
     };
 
     // The wording as last edited in the admin for this dinner, if any.
-    const { data: savedDrafts } = await db.from("email_drafts").select("kind, subject, intro").eq("event_id", real.id).eq("lang", lang);
+    const { data: savedDrafts } = await db.from("email_drafts").select("kind, subject, intro, recap, photos").eq("event_id", real.id).eq("lang", lang);
     const drafts = savedDrafts ?? [];
     const emails = EMAIL_KINDS.map((kind) => {
       const first = recipientsFor(kind, event, data)[0];
@@ -73,11 +78,11 @@ export async function POST(req: Request) {
         code: first?.code ?? "0000000000000000", paid: false, sentAt: null,
       };
       const saved = drafts.find((d) => d.kind === kind);
-      const draft = saved ? { subject: saved.subject, intro: saved.intro } : defaultDraft({ kind, lang });
-      return renderEmail(emailContext(kind, event, sample, data, SITE_URL), draft);
+      const draft = saved ?? { ...defaultDraft({ kind, lang }), recap: kind.endsWith("_after") ? EXAMPLE.recap[lang] : "" };
+      return { kind, sample, email: renderEmail(emailContext(kind, event, sample, data, SITE_URL), draft) };
     });
-    await sendEmails(ADMIN_EMAILS.flatMap((to) => emails.map((e, i) => ({
-      ...e, to, subject: `[Muestra ${i + 1}/7] ${e.subject}`,
+    await sendEmails(ADMIN_EMAILS.flatMap((to) => emails.map(({ kind, sample, email }, i) => ({
+      ...email, to, subject: `[Muestra ${i + 1}/${emails.length}] ${email.subject}`, attachments: inviteFor(kind, event, sample, to),
     }))));
     return Response.json({ sent: emails.length, to: ADMIN_EMAILS });
   } catch (err) {
