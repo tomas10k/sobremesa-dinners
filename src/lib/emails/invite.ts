@@ -15,7 +15,8 @@ export function inviteFor(
 ): Attachment[] | undefined {
   if (!WITH_INVITE.includes(kind)) return undefined;
   const ics = speakerInvite(
-    { number: event.number, starts_at: event.starts_at, city: event.city, venue: kind === "speaker_day" ? event.venue : null },
+    { number: event.number, starts_at: event.starts_at, city: event.city, venue: kind === "speaker_day" ? event.venue : null,
+      venue_notes: kind === "speaker_day" ? event.venue_notes : null },
     who.lang, SITE_URL,
     { code: who.code, attendee: { name: who.name, email: to }, organizer: CALENDAR_ORGANIZER },
   );
