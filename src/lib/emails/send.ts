@@ -3,7 +3,11 @@ import { ADMIN_EMAILS } from "@/lib/site";
 
 /** `content` is base64. */
 export type Attachment = { filename: string; content: string; content_type: string };
-export type OutgoingEmail = { to: string; subject: string; html: string; text: string; attachments?: Attachment[] };
+export type OutgoingEmail = {
+  to: string; subject: string; html: string; text: string; attachments?: Attachment[];
+  /** Who a reply goes to. Defaults to both founders. */
+  reply_to?: string[];
+};
 
 const FROM = process.env.EMAIL_FROM ?? "Sobremesa Dinners <hola@sobremesadinners.com>";
 
@@ -17,7 +21,7 @@ export const emailConfigured = () => Boolean(process.env.RESEND_API_KEY);
 
 const payload = (e: OutgoingEmail) => ({
   from: FROM,
-  ...(ADMIN_EMAILS.length ? { reply_to: ADMIN_EMAILS } : {}),
+  ...(e.reply_to?.length ? { reply_to: e.reply_to } : ADMIN_EMAILS.length ? { reply_to: ADMIN_EMAILS } : {}),
   to: [e.to], subject: e.subject, html: e.html, text: e.text,
   ...(e.attachments?.length ? { attachments: e.attachments } : {}),
 });

@@ -28,13 +28,17 @@ See [`.env.example`](../.env.example). Local values go in `.env.local` (ignored 
 | `NEXT_PUBLIC_CONTACT_EMAILS` | Browser + server | Comma-separated. The addresses in the site's footer |
 | `NEXT_PUBLIC_SITE_URL` | Browser + server | Base for links inside emails. Defaults to the live domain |
 | `NEXT_PUBLIC_ORGANIZER_WHATSAPP` | Browser + server | `Name:+phone` pairs, comma-separated. The "WhatsApp" chat buttons in emails and calendar events. Kept out of the repo because it's public |
+| `RESEND_WEBHOOK_SECRET` | Server only | Signing secret of the Resend webhook (`whsec_…`). Without it, `/api/webhooks/resend` answers 503 |
 | `CALENDAR_ORGANIZER` | Server only | Optional. The organizer of speakers' calendar invitations; their Yes/No replies go there. Defaults to the `EMAIL_FROM` address |
 
-### Receiving speakers' calendar replies
+### hola@ receives mail (Resend)
 
-Speakers get their placeholder as a calendar invitation from `hola@sobremesadinners.com`. When they press Yes or No, their calendar emails the reply to that address, so it has to receive mail. Resend only sends, so forward it to both Gmails, for free, with [Cloudflare Email Routing](https://developers.cloudflare.com/email-routing/) or [ImprovMX](https://improvmx.com): add the MX records they give you, then forward `hola@` to both inboxes. Until then, replies bounce (the invitation itself still works).
+`hola@sobremesadinners.com` receives through Resend. Every email that arrives is saved (admin → **Correo**) and forwarded to both founders, with Reply-To set to the sender. When a guest answers one of our calendar invitations (Yes / No / Maybe), the answer shows on the dinner; a "No" cancels the seat and emails both founders. Delivery and clicks of the emails we send come through the same webhook.
 
-If a key leaks: rotate it (Supabase → Settings → API, or Resend), update Vercel, redeploy.
+1. Resend → **Domains** → `sobremesadinners.com` → enable **Receiving**, and add the MX record it shows in Vercel → Domains → DNS Records.
+2. Resend → **Webhooks** → Add: `https://www.sobremesadinners.com/api/webhooks/resend`, events `email.received`, `email.delivered`, `email.clicked`, `email.bounced`. Copy its signing secret (`whsec_…`) into Vercel as `RESEND_WEBHOOK_SECRET`.
+3. `RESEND_API_KEY` must be a **Full access** key: reading received mail needs more than sending.
+4. Click tracking: Resend → Domains → `sobremesadinners.com` → Configuration → tracking → clicks on, and add the CNAME it shows.
 
 ## Database
 

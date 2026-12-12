@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { googleCalendarUrl, icsFile, speakerInvite } from "@/lib/calendar";
+import { googleCalendarUrl, icsFile, guestInvite } from "@/lib/calendar";
 import { parseOrganizers } from "@/lib/site";
 
 const SITE = "https://www.sobremesadinners.com";
@@ -42,8 +42,8 @@ describe("calendar", () => {
 
 describe("speaker invitations", () => {
   const invite = { code: "abc123", attendee: { name: "Ana, López", email: "ana@example.com" }, organizer: "hola@example.com" };
-  const first = unfold(speakerInvite(dinner, "en", SITE, invite, new Date("2026-11-20T00:00:00Z"), ORGS)!);
-  const update = unfold(speakerInvite({ ...dinner, venue: "100 Example Street" }, "en", SITE, invite, new Date("2026-12-02T18:00:00Z"), ORGS)!);
+  const first = unfold(guestInvite(dinner, "en", SITE, invite, new Date("2026-11-20T00:00:00Z"), ORGS)!);
+  const update = unfold(guestInvite({ ...dinner, venue: "100 Example Street" }, "en", SITE, invite, new Date("2026-12-02T18:00:00Z"), ORGS)!);
 
   it("is a real invitation the speaker can answer", () => {
     expect(first).toContain("METHOD:REQUEST");

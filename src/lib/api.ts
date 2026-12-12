@@ -36,6 +36,7 @@ const LIMITS = {
   proposals: { max: 5, windowSeconds: 600 },
   invites: { max: 20, windowSeconds: 600 },
   confirm: { max: 20, windowSeconds: 600 },
+  cancel: { max: 10, windowSeconds: 600 },
   feedback: { max: 20, windowSeconds: 600 },
 } as const;
 

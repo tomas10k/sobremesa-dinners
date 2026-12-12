@@ -28,7 +28,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   // Row-level security limits every query below to admins.
-  const [events, eventSpeakers, speakers, students, proposals, proposalSpeakers, proposalTopics, referrals, invites, emailLog, emailDrafts, feedback] =
+  const [events, eventSpeakers, speakers, students, proposals, proposalSpeakers, proposalTopics, referrals, invites, emailLog, emailDrafts, feedback, inbox] =
     await Promise.all([
       db.from("events").select("*").order("number"),
       db.from("event_speakers").select("*"),
@@ -42,6 +42,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       db.from("email_log").select("*").order("sent_at", { ascending: false }),
       db.from("email_drafts").select("*"),
       db.from("feedback").select("*").order("created_at", { ascending: false }),
+      db.from("inbox").select("*").order("received_at", { ascending: false }).limit(300),
     ]);
 
   const data = {
@@ -57,6 +58,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     emailLog: emailLog.data ?? [],
     emailDrafts: emailDrafts.data ?? [],
     feedback: feedback.data ?? [],
+    inbox: inbox.data ?? [],
   } as AdminData;
 
   const email = EMAIL_KINDS.find((k) => k === correo) ?? null;

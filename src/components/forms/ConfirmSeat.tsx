@@ -3,15 +3,13 @@
 import { useState } from "react";
 import { useLang } from "../LangProvider";
 import { Field, FormPage, Honeypot, SubmitRow, useSubmit } from "./kit";
-import { googleCalendarUrl } from "@/lib/calendar";
 import { formatEventDate } from "@/lib/i18n";
 import { paymentOf, venmoLink } from "@/lib/emails/render";
-import { SITE_URL } from "@/lib/site";
 import type { Guest } from "@/lib/guests";
 
 /**
  * From the "you're in" email: one tap confirms the seat (and tells the admins),
- * then the dinner goes on their calendar. Payment details stay visible until they've paid.
+ * then hola@ emails them the calendar invitation. Payment details stay visible until they've paid.
  */
 export function ConfirmSeat({ guest }: { guest: Guest }) {
   const { t } = useLang();
@@ -27,7 +25,7 @@ export function ConfirmSeat({ guest }: { guest: Guest }) {
     return (
       <FormPage title={title} lede={t.cfLede}>
         <p className="done body">{t.cfDone}</p>
-        <Calendar guest={guest} />
+        <p className="body">{t.cfInvite}</p>
         <Payment guest={guest} />
       </FormPage>
     );
@@ -53,24 +51,9 @@ export function ConfirmSeat({ guest }: { guest: Guest }) {
           </Field>
         </fieldset>
         <SubmitRow state={state} formError={formError} label={t.cfSend} />
-        {guest.seatConfirmed && <Calendar guest={guest} />}
+        {guest.seatConfirmed && <p className="hint soft">{t.cfInvite}</p>}
       </form>
     </FormPage>
-  );
-}
-
-function Calendar({ guest }: { guest: Guest }) {
-  const { t, lang } = useLang();
-  const google = googleCalendarUrl(guest.event, lang, SITE_URL);
-  if (!google) return null;
-  return (
-    <div className="cost">
-      <span className="label soft">{t.cfCalendar}</span>
-      <div className="cal-buttons">
-        <a className="btn label pay" href={google} target="_blank" rel="noopener noreferrer">Google Calendar</a>
-        <a className="btn label pay" href={`/api/calendar/${guest.code}?lang=${lang}`}>Apple / Outlook</a>
-      </div>
-    </div>
   );
 }
 

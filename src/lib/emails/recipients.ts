@@ -21,14 +21,23 @@ export type Recipient = {
   paid: boolean;
   /** When they last got this email for this dinner. */
   sentAt: string | null;
+  /** What Resend told us about it since: arrived, a link clicked, or bounced. */
+  delivery?: "delivered" | "clicked" | "bounced" | null;
+  /** Students: they confirmed their seat (so they have our calendar invitation). */
+  confirmed?: boolean;
 };
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? "";
 
 /** Who should get this email for this dinner: confirmed speakers, or accepted students. */
 export function recipientsFor(kind: EmailKind, event: EventRow, data: EmailData): Recipient[] {
-  const sentAt = (by: "speaker_id" | "student_id", id: string) =>
-    data.emailLog.find((l) => l.event_id === event.id && l.kind === kind && l[by] === id)?.sent_at ?? null;
+  const logOf = (by: "speaker_id" | "student_id", id: string) =>
+    data.emailLog.find((l) => l.event_id === event.id && l.kind === kind && l[by] === id);
+  const sentAt = (by: "speaker_id" | "student_id", id: string) => logOf(by, id)?.sent_at ?? null;
+  const delivery = (by: "speaker_id" | "student_id", id: string) => {
+    const l = logOf(by, id);
+    return l?.bounced_at ? "bounced" : l?.clicked_at ? "clicked" : l?.delivered_at ? "delivered" : null;
+  };
 
   if (audienceOf(kind) === "speakers") {
     return data.eventSpeakers
@@ -36,7 +45,7 @@ export function recipientsFor(kind: EmailKind, event: EventRow, data: EmailData)
       .flatMap((l) => {
         const s = data.speakers.find((x) => x.id === l.speaker_id);
         return s
-          ? [{ id: s.id, name: s.name, email: s.email, lang: parseLang(s.lang), code: l.code, paid: true, sentAt: sentAt("speaker_id", s.id) }]
+          ? [{ id: s.id, name: s.name, email: s.email, lang: parseLang(s.lang), code: l.code, paid: true, sentAt: sentAt("speaker_id", s.id), delivery: delivery("speaker_id", s.id) }]
           : [];
       });
   }
@@ -45,7 +54,7 @@ export function recipientsFor(kind: EmailKind, event: EventRow, data: EmailData)
     .filter((s) => s.event_id === event.id && statuses.includes(s.status))
     .map((s) => ({
       id: s.id, name: s.name, email: s.email, lang: parseLang(s.lang), code: s.code, paid: s.paid,
-      sentAt: sentAt("student_id", s.id),
+      sentAt: sentAt("student_id", s.id), delivery: delivery("student_id", s.id), confirmed: s.status === "confirmed",
     }));
 }
 
