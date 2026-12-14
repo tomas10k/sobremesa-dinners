@@ -110,6 +110,13 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
                 <strong>{speaker!.name}</strong>
                 <span className="a-muted"> · {speaker!.role}, {speaker!.company}</span>
                 {link.source === "form" && <span className="a-tag">pidió esta cena</span>}
+                {link.status === "declined" && (
+                  <span className="a-tag a-tag-warn">
+                    No puede
+                    {link.invite_response === "declined" && link.invite_response_at &&
+                      ` · rechazó la invitación el ${new Date(link.invite_response_at).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}`}
+                  </span>
+                )}
                 {link.status === "confirmed" && (
                   <HoldStatus
                     sentAt={holdSentAt(link.speaker_id)}
