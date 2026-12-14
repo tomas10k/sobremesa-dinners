@@ -40,6 +40,12 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
   const [applyUrl, setApplyUrl] = useState("");
   const [qr, setQr] = useState("");
   const [openEssay, setOpenEssay] = useState<string | null>(null);
+  // Opened from an email reminder, it starts on Correos.
+  const [tab, setTab] = useState<Tab>("correos");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [payFilter, setPayFilter] = useState<"" | "paid" | "unpaid">("");
+  const shownStudents = students.filter((s) =>
+    (!statusFilter || s.status === statusFilter) && (payFilter === "" || (payFilter === "paid") === s.paid));
   const [composing, setComposing] = useState<{ kind: EmailKind; only?: string } | null>(initialEmail ? { kind: initialEmail } : null);
   const holdSentAt = (speakerId: string) =>
     data.emailLog.find((l) => l.event_id === event.id && l.kind === "speaker_hold" && l.speaker_id === speakerId)?.sent_at ?? null;
@@ -83,151 +89,191 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
           <Meter label="Estudiantes aceptados" value={seated} max={STUDENT_SEATS} note={`${students.length} aplicaron`} />
         </div>
 
-        <h3>Correos</h3>
-        <Decisions event={event} data={data} db={db} onCompose={(kind) => setComposing({ kind })} />
-        <EmailsOverview event={event} data={data} onCompose={(kind) => setComposing({ kind })} />
-        <div className="a-row">
-          <span className="a-muted">Ver los 6 correos en tu bandeja (solo a ustedes dos):</span>
-          {(["es", "en"] as const).map((lang) => (
-            <button key={lang} className="a-btn" onClick={() => db.sendSamples(event.id, lang)}>
-              Mandarnos muestras ({lang.toUpperCase()})
+        <nav className="a-tabs-inline a-panel-tabs" aria-label="Secciones de la cena">
+          {TABS.map(([key, label]) => (
+            <button key={key} aria-current={tab === key} onClick={() => setTab(key)}>
+              {label}{key === "speakers" ? ` (${speakers.length})` : key === "estudiantes" ? ` (${students.length})` : ""}
             </button>
           ))}
-        </div>
-        <h3>Para los correos</h3>
-        <EmailFields key={`${event.id}-${event.venue}-${event.venue_notes}-${event.price_usd}-${event.venmo_handle}-${event.zelle}-${event.zelle_name}-${event.hear_points.join("|")}-${event.whatsapp_on}-${event.whatsapp_url}`} event={event} data={data} db={db} />
-
-        <h3>Página pública</h3>
-        <DescriptionEditor key={event.id} event={event} db={db} />
-
-        <h3>Speakers</h3>
-        <p className="a-muted">
-          En la página se ven los confirmados: rol y empresa siempre; nombre y foto solo si lo autorizaron.
-        </p>
-        {speakers.length === 0 && <p className="a-muted">Ningún speaker ligado todavía.</p>}
-        <ul className="a-list">
-          {speakers.map(({ link, speaker }) => (
-            <li key={link.speaker_id}>
-              <div>
-                <strong>{speaker!.name}</strong>
-                <span className="a-muted"> · {speaker!.role}, {speaker!.company}</span>
-                {link.source === "form" && <span className="a-tag">pidió esta cena</span>}
-                {link.status === "declined" && (
-                  <span className="a-tag a-tag-warn">
-                    No puede
-                    {link.invite_response === "declined" && link.invite_response_at &&
-                      ` · rechazó la invitación el ${new Date(link.invite_response_at).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}`}
-                  </span>
-                )}
-                {link.status === "confirmed" && (
-                  <HoldStatus
-                    sentAt={holdSentAt(link.speaker_id)}
-                    response={link.invite_response}
-                    blocked={!event.starts_at ? "la cena no tiene fecha" : !speaker!.email ? "no tiene email" : null}
-                    onSend={() => setComposing({ kind: "speaker_hold", only: link.speaker_id })}
-                  />
-                )}
-                <SpeakerPublic speaker={speaker!} db={db} />
-                <div className="a-public">
-                  {data.invites
-                    .filter((inv) => inv.speaker_id === link.speaker_id && inv.event_id === event.id)
-                    .map((inv) => (
-                      <span key={inv.id} className="a-row">
-                        <span className="a-tag">
-                          {RESPONSE_LABEL[inv.response]}
-                          {inv.chosen_date && `: ${dayLabel(inv.chosen_date)}`}
-                        </span>
-                        <span className="a-muted">{inv.dates.map(dayLabel).join(" · ")}</span>
-                        <InviteLink code={inv.code} db={db} />
-                      </span>
-                    ))}
-                  <InviteButton speakerId={link.speaker_id} eventId={event.id} db={db} />
-                </div>
-              </div>
-              <div className="a-row">
-                <select value={link.status} onChange={(e) => db.setSeat(event.id, link.speaker_id, e.target.value as EventSpeaker["status"])}>
-                  {SEAT_STATUS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-                <button className="a-link" onClick={() => db.removeSeat(event.id, link.speaker_id)}>Quitar</button>
-              </div>
-            </li>
-          ))}
-        </ul>
-        {unlinked.length > 0 && (
-          <label className="a-add">
-            Agregar speaker
-            <select value="" onChange={(e) => e.target.value && db.linkSpeakers(event.id, [e.target.value], "invited")}>
-              <option value="">Elige…</option>
-              {unlinked.map((s) => <option key={s.id} value={s.id}>{s.name} — {s.company}</option>)}
-            </select>
-          </label>
-        )}
-        <NewSpeaker eventId={event.id} db={db} />
-
-        <h3>Fotos de la cena</h3>
-        <p className="a-muted">Se muestran en la página cuando la cena ya pasó. La primera es la grande.</p>
-        <EventPhotos event={event} db={db} />
-
-        <h3>Frases (opcional)</h3>
-        <p className="a-muted">Hasta 3. Aparecen debajo de las fotos cuando la cena ya pasó.</p>
-        <QuotesEditor key={`${event.id}-${JSON.stringify(event.quotes)}`} event={event} db={db} />
-
-        <h3>Estudiantes</h3>
-        {students.length === 0 && <p className="a-muted">Nadie ha aplicado todavía.</p>}
-        <ul className="a-list">
-          {students.map((s) => (
-            <li key={s.id}>
-              <div>
-                <strong>{s.name}</strong>
-                <span className="a-muted"> · {s.university}, {s.program}, {s.year === "1" ? "1er" : "2o"} año</span>
-                <button className="a-link" onClick={() => setOpenEssay(openEssay === s.id ? null : s.id)}>
-                  {openEssay === s.id ? "Ocultar ensayo" : "Ver ensayo"}
-                </button>
-                {openEssay === s.id && <p className="a-essay">{s.essay}</p>}
-                <div className="a-public">
-                  {s.seat_confirmed_at && <span className="a-tag">confirmó su lugar</span>}
-                  {s.invite_response && <span className={`a-tag ${s.invite_response === "declined" ? "a-tag-warn" : ""}`}>{RSVP_LABEL[s.invite_response]}</span>}
-                  {s.status === "cancelled" && s.cancelled_at && (
-                    <span className="a-tag a-tag-warn">canceló el {new Date(s.cancelled_at).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}</span>
-                  )}
-                  {s.dietary && <span className="a-tag">dieta: {s.dietary}</span>}
-                  {unpaid.has(s.id) && <span className="a-tag a-tag-warn">48 h sin pagar</span>}
-                </div>
-              </div>
-              <div className="a-row">
-                <label className="a-inline">
-                  <input type="checkbox" checked={s.paid} onChange={() => db.setPaid(s.id, !s.paid)} />
-                  Pagó
-                </label>
-                <select value={s.status} onChange={(e) => db.update("students", s.id, { status: e.target.value })}>
-                  {STUDENT_STATUS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-              </div>
-            </li>
-          ))}
-        </ul>
-
-        <h3>Aplicación para estudiantes</h3>
-        {!event.applications_open && (
-          <p className="a-warn">Las aplicaciones están cerradas: el link no mostrará esta cena hasta que las abras.</p>
-        )}
-        <div className="a-qr">
-          {/* eslint-disable-next-line @next/next/no-img-element -- generated data URL, nothing to optimize */}
-          {qr && <img src={qr} alt={`Código QR para aplicar a la cena No. ${event.number}`} width={140} height={140} />}
-          <div>
-            <code>{applyUrl}</code>
-            <div className="a-row">
-              <button className="a-btn" onClick={() => navigator.clipboard.writeText(applyUrl).then(() => db.refresh("Link copiado."))}>Copiar link</button>
-              {qr && <a className="a-btn" href={qr} download={`sobremesa-no-${event.number}-qr.png`}>Descargar QR</a>}
-              <button
-                className="a-btn"
-                onClick={() => db.update("events", event.id, { applications_open: !event.applications_open })}
-              >
-                {event.applications_open ? "Cerrar aplicaciones" : "Abrir aplicaciones"}
+        </nav>
+        {tab === "correos" && (
+          <>
+          <h3>Correos</h3>
+          <Decisions event={event} data={data} db={db} onCompose={(kind) => setComposing({ kind })} />
+          <EmailsOverview event={event} data={data} onCompose={(kind) => setComposing({ kind })} />
+          <div className="a-row">
+            <span className="a-muted">Ver los 6 correos en tu bandeja (solo a ustedes dos):</span>
+            {(["es", "en"] as const).map((lang) => (
+              <button key={lang} className="a-btn" onClick={() => db.sendSamples(event.id, lang)}>
+                Mandarnos muestras ({lang.toUpperCase()})
               </button>
+            ))}
+          </div>
+          <h3>Para los correos</h3>
+          <EmailFields key={`${event.id}-${event.venue}-${event.venue_notes}-${event.price_usd}-${event.venmo_handle}-${event.zelle}-${event.zelle_name}-${event.hear_points.join("|")}-${event.whatsapp_on}-${event.whatsapp_url}`} event={event} data={data} db={db} />
+
+          </>
+        )}
+        {tab === "speakers" && (
+          <>
+          <h3>Speakers</h3>
+          <p className="a-muted">
+            En la página se ven los confirmados: rol y empresa siempre; nombre y foto solo si lo autorizaron.
+          </p>
+          {speakers.length === 0 && <p className="a-muted">Ningún speaker ligado todavía.</p>}
+          <ul className="a-list">
+            {speakers.map(({ link, speaker }) => (
+              <li key={link.speaker_id}>
+                <div>
+                  <strong>{speaker!.name}</strong>
+                  <span className="a-muted"> · {speaker!.role}, {speaker!.company}</span>
+                  {link.source === "form" && <span className="a-tag">pidió esta cena</span>}
+                  {link.status === "declined" && (
+                    <span className="a-tag a-tag-warn">
+                      No puede
+                      {link.invite_response === "declined" && link.invite_response_at &&
+                        ` · rechazó la invitación el ${new Date(link.invite_response_at).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}`}
+                    </span>
+                  )}
+                  {link.status === "confirmed" && (
+                    <HoldStatus
+                      sentAt={holdSentAt(link.speaker_id)}
+                      response={link.invite_response}
+                      blocked={!event.starts_at ? "la cena no tiene fecha" : !speaker!.email ? "no tiene email" : null}
+                      onSend={() => setComposing({ kind: "speaker_hold", only: link.speaker_id })}
+                    />
+                  )}
+                  <SpeakerPublic speaker={speaker!} db={db} />
+                  <div className="a-public">
+                    {data.invites
+                      .filter((inv) => inv.speaker_id === link.speaker_id && inv.event_id === event.id)
+                      .map((inv) => (
+                        <span key={inv.id} className="a-row">
+                          <span className="a-tag">
+                            {RESPONSE_LABEL[inv.response]}
+                            {inv.chosen_date && `: ${dayLabel(inv.chosen_date)}`}
+                          </span>
+                          <span className="a-muted">{inv.dates.map(dayLabel).join(" · ")}</span>
+                          <InviteLink code={inv.code} db={db} />
+                        </span>
+                      ))}
+                    <InviteButton speakerId={link.speaker_id} eventId={event.id} db={db} />
+                  </div>
+                </div>
+                <div className="a-row">
+                  <select value={link.status} onChange={(e) => db.setSeat(event.id, link.speaker_id, e.target.value as EventSpeaker["status"])}>
+                    {SEAT_STATUS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                  <button className="a-link" onClick={() => db.removeSeat(event.id, link.speaker_id)}>Quitar</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {unlinked.length > 0 && (
+            <label className="a-add">
+              Agregar speaker
+              <select value="" onChange={(e) => e.target.value && db.linkSpeakers(event.id, [e.target.value], "invited")}>
+                <option value="">Elige…</option>
+                {unlinked.map((s) => <option key={s.id} value={s.id}>{s.name} — {s.company}</option>)}
+              </select>
+            </label>
+          )}
+          <NewSpeaker eventId={event.id} db={db} />
+
+          </>
+        )}
+        {tab === "estudiantes" && (
+          <>
+          <h3>Estudiantes</h3>
+          {students.length === 0 && <p className="a-muted">Nadie ha aplicado todavía.</p>}
+          {students.length > 0 && (
+            <div className="a-row">
+              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filtrar por estado">
+                <option value="">Todos los estados ({students.length})</option>
+                {STUDENT_STATUS.map((o) => {
+                  const n = students.filter((s) => s.status === o.value).length;
+                  return n ? <option key={o.value} value={o.value}>{o.label} ({n})</option> : null;
+                })}
+              </select>
+              <div className="a-tabs-inline">
+                {([["", "Todos"], ["paid", "Pagaron"], ["unpaid", "No han pagado"]] as const).map(([v, label]) => (
+                  <button key={v} aria-current={payFilter === v} onClick={() => setPayFilter(v)}>{label}</button>
+                ))}
+              </div>
+              <span className="a-muted">{shownStudents.length} de {students.length}</span>
+            </div>
+          )}
+          <ul className="a-list">
+            {shownStudents.map((s) => (
+              <li key={s.id}>
+                <div>
+                  <strong>{s.name}</strong>
+                  <span className="a-muted"> · {s.university}, {s.program}, {s.year === "1" ? "1er" : "2o"} año</span>
+                  <button className="a-link" onClick={() => setOpenEssay(openEssay === s.id ? null : s.id)}>
+                    {openEssay === s.id ? "Ocultar ensayo" : "Ver ensayo"}
+                  </button>
+                  {openEssay === s.id && <p className="a-essay">{s.essay}</p>}
+                  <div className="a-public">
+                    {s.seat_confirmed_at && <span className="a-tag">confirmó su lugar</span>}
+                    {s.invite_response && <span className={`a-tag ${s.invite_response === "declined" ? "a-tag-warn" : ""}`}>{RSVP_LABEL[s.invite_response]}</span>}
+                    {s.status === "cancelled" && s.cancelled_at && (
+                      <span className="a-tag a-tag-warn">canceló el {new Date(s.cancelled_at).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}</span>
+                    )}
+                    {s.dietary && <span className="a-tag">dieta: {s.dietary}</span>}
+                    {unpaid.has(s.id) && <span className="a-tag a-tag-warn">48 h sin pagar</span>}
+                  </div>
+                </div>
+                <div className="a-row">
+                  <label className="a-inline">
+                    <input type="checkbox" checked={s.paid} onChange={() => db.setPaid(s.id, !s.paid)} />
+                    Pagó
+                  </label>
+                  <select value={s.status} onChange={(e) => db.update("students", s.id, { status: e.target.value })}>
+                    {STUDENT_STATUS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <h3>Aplicación para estudiantes</h3>
+          {!event.applications_open && (
+            <p className="a-warn">Las aplicaciones están cerradas: el link no mostrará esta cena hasta que las abras.</p>
+          )}
+          <div className="a-qr">
+            {/* eslint-disable-next-line @next/next/no-img-element -- generated data URL, nothing to optimize */}
+            {qr && <img src={qr} alt={`Código QR para aplicar a la cena No. ${event.number}`} width={140} height={140} />}
+            <div>
+              <code>{applyUrl}</code>
+              <div className="a-row">
+                <button className="a-btn" onClick={() => navigator.clipboard.writeText(applyUrl).then(() => db.refresh("Link copiado."))}>Copiar link</button>
+                {qr && <a className="a-btn" href={qr} download={`sobremesa-no-${event.number}-qr.png`}>Descargar QR</a>}
+                <button
+                  className="a-btn"
+                  onClick={() => db.update("events", event.id, { applications_open: !event.applications_open })}
+                >
+                  {event.applications_open ? "Cerrar aplicaciones" : "Abrir aplicaciones"}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+          </>
+        )}
+        {tab === "pagina" && (
+          <>
+          <h3>Página pública</h3>
+          <DescriptionEditor key={event.id} event={event} db={db} />
+
+          <h3>Fotos de la cena</h3>
+          <p className="a-muted">Se muestran en la página cuando la cena ya pasó. La primera es la grande.</p>
+          <EventPhotos event={event} db={db} />
+
+          <h3>Frases (opcional)</h3>
+          <p className="a-muted">Hasta 3. Aparecen debajo de las fotos cuando la cena ya pasó.</p>
+          <QuotesEditor key={`${event.id}-${JSON.stringify(event.quotes)}`} event={event} db={db} />
+
+          </>
+        )}
       </aside>
       {composing && (
         <EmailComposer event={event} kind={composing.kind} only={composing.only} data={data} db={db} admin={admin} onClose={() => setComposing(null)} />
@@ -303,6 +349,9 @@ function Decisions({ event, data, db, onCompose }: { event: EventRow; data: Admi
     </div>
   );
 }
+
+type Tab = "correos" | "speakers" | "estudiantes" | "pagina";
+const TABS: [Tab, string][] = [["correos", "Correos"], ["speakers", "Speakers"], ["estudiantes", "Estudiantes"], ["pagina", "Página y fotos"]];
 
 const STATE_LABEL = { none: "Sin destinatarios", waiting: "Programado", due: "Toca enviar", done: "Enviado", missed: "Ya pasó" } as const;
 
@@ -514,6 +563,21 @@ function DescriptionEditor({ event, db }: { event: EventRow; db: AdminDb }) {
 function SpeakerPublic({ speaker, db }: { speaker: SpeakerRow; db: AdminDb }) {
   const [uploading, setUploading] = useState(false);
   return (
+    <>
+    <label className="a-bio">
+      <span className="a-muted">Bio corta (va en los correos)</span>
+      <textarea
+        key={speaker.bio ?? ""}
+        rows={2}
+        maxLength={400}
+        defaultValue={speaker.bio ?? ""}
+        placeholder="Una o dos líneas: qué hace y de dónde viene."
+        onBlur={(e) => {
+          const bio = e.target.value.trim() || null;
+          if (bio !== (speaker.bio ?? null)) db.update("speakers", speaker.id, { bio });
+        }}
+      />
+    </label>
     <div className="a-public">
       {/* eslint-disable-next-line @next/next/no-img-element -- small admin thumbnail */}
       {speaker.photo_url && <img src={speaker.photo_url} alt="" width={48} height={60} />}
@@ -546,6 +610,7 @@ function SpeakerPublic({ speaker, db }: { speaker: SpeakerRow; db: AdminDb }) {
         <button className="a-link" onClick={() => db.removePhoto(speaker.id, speaker.photo_url!)}>Quitar foto</button>
       )}
     </div>
+    </>
   );
 }
 
