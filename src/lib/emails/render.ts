@@ -1,7 +1,7 @@
 import { dictionaries } from "@/lib/i18n";
 import { ORGANIZERS, whatsappChat, type Organizer } from "@/lib/site";
 import { TZ } from "@/lib/tz";
-import { EMAIL_COPY, EMAIL_LABELS } from "./copy";
+import { EMAIL_COPY, EMAIL_LABELS, NOTICE_COPY } from "./copy";
 import type { EmailContext } from "./recipients";
 import { dueAt } from "./schedule";
 
@@ -313,12 +313,42 @@ export function renderEmail(
   );
 
   const subject = fill(draft.subject, ctx);
-  return {
-    subject,
-    text: text.join("\n"),
-    html: `<!doctype html><html lang="${ctx.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><meta name="x-apple-disable-message-reformatting"><title>${esc(subject)}</title></head>` +
+  return { subject, text: text.join("\n"), html: page(ctx.lang, subject, html.join("")) };
+}
+
+/** The outer page every email shares: white, centered, 560px wide at most. */
+function page(lang: string, subject: string, rows: string): string {
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><meta name="x-apple-disable-message-reformatting"><title>${esc(subject)}</title></head>` +
       `<body style="margin:0;padding:0;width:100%;background:${WHITE};-webkit-text-size-adjust:100%"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${WHITE}"><tr><td align="center" style="padding:36px 16px 40px">` +
-      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;table-layout:fixed;word-wrap:break-word;overflow-wrap:anywhere">${html.join("")}</table>` +
-      `</td></tr></table></body></html>`,
-  };
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;table-layout:fixed;word-wrap:break-word;overflow-wrap:anywhere">${rows}</table>` +
+      `</td></tr></table></body></html>`;
+}
+
+export type NoticeKind = keyof typeof NOTICE_COPY.es;
+
+/**
+ * A short email sent on its own, not from the composer: "your seat is confirmed"
+ * (with the calendar invitation attached) or "your seat is cancelled".
+ */
+export function renderNotice(
+  kind: NoticeKind, lang: EmailContext["lang"], firstName: string, number: number, site: string, organizers: Organizer[] = ORGANIZERS,
+): { subject: string; html: string; text: string } {
+  const c = NOTICE_COPY[lang][kind];
+  const L = EMAIL_LABELS[lang];
+  const f = (s: string) => s.replaceAll("{name}", firstName).replaceAll("{number}", String(number));
+  const [subject, heading, intro] = [f(c.subject), f(c.heading), f(c.intro)];
+  const chats = kind === "seat_confirmed"
+    ? organizers.map((o) => ({ name: L.contactButton(o.name), url: whatsappChat(o, dictionaries[lang].calHello(number)) }))
+    : [];
+  const rows =
+    row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td style="font:700 13px/1 ${FONT};letter-spacing:.22em;text-transform:uppercase;color:${INK}">Sobremesa Dinners</td>
+      <td align="right" style="font:500 13px/1 ${FONT};letter-spacing:.22em;text-transform:uppercase;color:${SOFT}">No. ${number}</td>
+    </tr></table>`) + rule +
+    row(label(c.eyebrow) + gap(12) + `<h1 style="margin:0;font:700 32px/1.15 ${FONT};color:${INK}">${esc(heading)}</h1>` + gap(18) + paras(intro)) +
+    (chats.length ? rule + row(label(L.contact) + gap(12) + para(esc(L.contactIntro)) + gap(20) + chats.map((x) => button(x.url, x.name, true)).join(gap(12))) : "") +
+    rule + row(para(`${esc(L.signBefore)}<br><strong style="font-weight:700;color:${INK}">${esc(L.signers)}</strong><br><span style="color:${SOFT}">Sobremesa Dinners</span>`)) +
+    row(gap(40) + `<p style="margin:0;text-align:center;font:400 13px/1.5 ${FONT};color:${SOFT}">${link(site, site.replace(/^https?:\/\/(www\.)?/, ""))}</p>`);
+  const text = [`${heading}`, "", intro, ...chats.map((x) => `${x.name}: ${x.url}`), "", L.signBefore, L.signers, site].join("\n");
+  return { subject, html: page(lang, subject, rows), text };
 }

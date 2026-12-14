@@ -11,6 +11,7 @@ import { formatPacific } from "@/lib/tz";
 import type { AdminDb } from "./useAdminDb";
 
 const LANGS: Lang[] = ["es", "en"];
+const DELIVERY_LABEL = { delivered: "le llegó", clicked: "le llegó · abrió un link", bounced: "rebotó: revisa el email" } as const;
 
 /** Review, edit, preview and send one of a dinner's emails. Nothing goes out without "Enviar". */
 export function EmailComposer({ event, kind, data, db, admin, onClose, only }: {
@@ -117,6 +118,7 @@ export function EmailComposer({ event, kind, data, db, admin, onClose, only }: {
                       {r.name} <span className="a-muted">· {r.lang.toUpperCase()}</span>
                       {!r.email && <span className="a-tag">sin email</span>}
                       {r.sentAt && <span className="a-tag">enviado {new Date(r.sentAt).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}</span>}
+                      {r.delivery && <span className={`a-tag ${r.delivery === "bounced" ? "a-tag-warn" : ""}`}>{DELIVERY_LABEL[r.delivery]}</span>}
                       {kind.startsWith("student") && !r.paid && <span className="a-tag">no ha pagado</span>}
                     </span>
                   </label>
@@ -193,7 +195,9 @@ export function EmailComposer({ event, kind, data, db, admin, onClose, only }: {
                   <p className="a-muted">
                     {kind === "speaker_hold"
                       ? "Llega como invitación de calendario (Sí / No / Tal vez), con la fecha, la ciudad y los WhatsApp. Sin dirección."
-                      : "Actualiza la invitación que ya tienen en el calendario: ahora con la dirección."}
+                      : kind === "student_day"
+                        ? "A quienes confirmaron, les actualiza la invitación del calendario con la dirección."
+                        : "Actualiza la invitación que ya tienen en el calendario: ahora con la dirección."}
                     {" "}Sus respuestas llegan al correo de Sobremesa.
                   </p>
                 )}

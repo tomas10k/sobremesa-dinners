@@ -12,6 +12,7 @@ import { KIND_LABEL, type EmailKind } from "@/lib/emails/schedule";
 import { DataTable } from "./DataTable";
 import { EventDetail } from "./EventDetail";
 import { NewEventDialog } from "./NewEventDialog";
+import { Inbox } from "./Inbox";
 import { NewSpeaker } from "./NewSpeaker";
 import { exportSheets } from "./excel";
 import { useAdminDb } from "./useAdminDb";
@@ -22,6 +23,7 @@ const TABS = [
   { key: "invites", label: "Invitaciones" },
   { key: "students", label: "Estudiantes" },
   { key: "feedback", label: "Feedback" },
+  { key: "inbox", label: "Correo" },
   { key: "proposals", label: "Propuestas" },
   { key: "referrals", label: "Referidos" },
 ] as const;
@@ -229,6 +231,13 @@ export function Dashboard({ data, email, initialTab = "events", initialEvent = n
               );
             }}
           />
+        )}
+
+        {tab === "inbox" && (
+          <>
+            <p className="a-muted">Todo lo que llega a hola@sobremesadinners.com. También les llega reenviado a los dos.</p>
+            <Inbox data={data} />
+          </>
         )}
 
         {tab === "feedback" && (

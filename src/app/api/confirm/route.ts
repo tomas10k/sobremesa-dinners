@@ -1,6 +1,7 @@
 import { invalid, notConfigured, rateLimited, readJson, serverError } from "@/lib/api";
 import { emailConfigured, sendEmails } from "@/lib/emails/send";
 import { confirmSeatSchema } from "@/lib/schemas";
+import { findSeat, sendSeatInvite } from "@/lib/seatActions";
 import { ADMIN_EMAILS, SITE_URL } from "@/lib/site";
 import { serviceClient } from "@/lib/supabase/server";
 
@@ -31,6 +32,15 @@ export async function POST(req: Request) {
     .update({ status: "confirmed", dietary: dietary ?? null, seat_confirmed_at: student.seat_confirmed_at ?? new Date().toISOString() })
     .eq("id", student.id);
   if (updateError) return serverError("confirm.update", updateError.message);
+
+  // The calendar invitation from hola@ (Yes / No / Maybe). Sent on every confirm: it's the
+  // same event each time, so a second tap just refreshes it. A failure must not undo the seat.
+  try {
+    const seat = await findSeat(db, code);
+    if (seat) await sendSeatInvite(seat);
+  } catch (err) {
+    console.error("confirm.invite", (err as Error).message);
+  }
 
   // The first time they confirm, tell the admins. A failed notice must not undo the confirmation.
   if (!student.seat_confirmed_at && emailConfigured() && ADMIN_EMAILS.length) {

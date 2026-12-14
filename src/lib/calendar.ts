@@ -23,7 +23,9 @@ function where(e: CalendarDinner, lang: Lang): string {
  * WhatsApp chat with each organizer to cancel or move something. Calendars can't
  * show buttons, so these are links; `html` makes them read "WhatsApp con Tomás".
  */
-export function calendarDetails(e: CalendarDinner, lang: Lang, site: string, html: boolean, organizers = ORGANIZERS): string {
+export function calendarDetails(
+  e: CalendarDinner, lang: Lang, site: string, html: boolean, organizers = ORGANIZERS, cancelUrl?: string,
+): string {
   const t = dictionaries[lang];
   const a = (href: string, s: string) => (html ? `<a href="${href}">${s}</a>` : `${s}: ${href}`);
   const page = `${site}/cena/${e.number}`;
@@ -33,6 +35,7 @@ export function calendarDetails(e: CalendarDinner, lang: Lang, site: string, htm
   if (organizers.length) {
     lines.push("", t.calCancel, ...organizers.map((o) => a(whatsappChat(o, t.calHello(e.number)), `${t.calChat} ${o.name}`)));
   }
+  if (cancelUrl) lines.push("", html ? a(cancelUrl, t.calCancelSeat) : `${t.calCancelSeat}: ${cancelUrl}`);
   return lines.join("\n");
 }
 
@@ -98,41 +101,44 @@ export function icsFile(e: CalendarDinner, lang: Lang, site: string, now = new D
 }
 
 export type CalendarInvite = {
-  /** The speaker's personal code for this dinner: one event per speaker, updated in place. */
+  /** The guest's personal code for this dinner: one event per guest, updated in place. */
   code: string;
   attendee: { name: string; email: string };
   /** The address RSVPs go to. It has to receive mail. */
   organizer: string;
 };
 
+const uidOf = (number: number, code: string) => `sobremesa-${number}-${code}@sobremesadinners.com`;
+// Each send must outrank the last one, or calendars ignore the update.
+const sequenceAt = (now: Date) => Math.floor((now.getTime() - Date.UTC(2026, 0, 1)) / 60_000);
+const cn = (s: string) => s.replace(/[";:,\\]/g, " ").trim();
+
 /**
- * A real invitation (Yes / No / Maybe) for a speaker. The placeholder sends it with
- * the city only; the day-before email sends it again, same UID, with the address,
- * so the event in their calendar updates instead of doubling.
+ * A real invitation (Yes / No / Maybe) from hola@, for a speaker (the placeholder) or a
+ * student (when they confirm their seat). The day-before email sends it again, same UID,
+ * with the address, so the event in their calendar updates instead of doubling. Inside:
+ * WhatsApp chats with the organizers and a link to cancel.
  */
-export function speakerInvite(
+export function guestInvite(
   e: CalendarDinner, lang: Lang, site: string, invite: CalendarInvite, now = new Date(), organizers = ORGANIZERS,
 ): string | null {
   if (!e.starts_at) return null;
   const start = Date.parse(e.starts_at);
-  // Each send must outrank the last one, or calendars ignore the update.
-  const sequence = Math.floor((now.getTime() - Date.UTC(2026, 0, 1)) / 60_000);
-  const cn = (s: string) => s.replace(/[";:,\\]/g, " ").trim();
   return ics([
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Sobremesa Dinners//EN",
     "METHOD:REQUEST",
     "BEGIN:VEVENT",
-    `UID:sobremesa-${e.number}-${invite.code}@sobremesadinners.com`,
-    `SEQUENCE:${sequence}`,
+    `UID:${uidOf(e.number, invite.code)}`,
+    `SEQUENCE:${sequenceAt(now)}`,
     `DTSTAMP:${stamp(now.getTime())}`,
     `DTSTART:${stamp(start)}`,
     `DTEND:${stamp(start + DINNER_MS)}`,
     `SUMMARY:${icsText(`Sobremesa No. ${e.number}`)}`,
     `LOCATION:${icsText(where(e, lang))}`,
     `URL:${site}/cena/${e.number}`,
-    `DESCRIPTION:${icsText(calendarDetails(e, lang, site, false, organizers))}`,
+    `DESCRIPTION:${icsText(calendarDetails(e, lang, site, false, organizers, `${site}/cancelar/${invite.code}`))}`,
     `ORGANIZER;CN=Sobremesa Dinners:mailto:${invite.organizer}`,
     `ATTENDEE;CN="${cn(invite.attendee.name)}";ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${invite.attendee.email}`,
     "STATUS:CONFIRMED",
@@ -140,4 +146,46 @@ export function speakerInvite(
     "END:VEVENT",
     "END:VCALENDAR",
   ]);
+}
+
+/** Takes the invitation back out of their calendar (same UID), after they cancel. */
+export function cancelledInvite(e: CalendarDinner, invite: CalendarInvite, now = new Date()): string | null {
+  if (!e.starts_at) return null;
+  const start = Date.parse(e.starts_at);
+  return ics([
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Sobremesa Dinners//EN",
+    "METHOD:CANCEL",
+    "BEGIN:VEVENT",
+    `UID:${uidOf(e.number, invite.code)}`,
+    `SEQUENCE:${sequenceAt(now)}`,
+    `DTSTAMP:${stamp(now.getTime())}`,
+    `DTSTART:${stamp(start)}`,
+    `DTEND:${stamp(start + DINNER_MS)}`,
+    `SUMMARY:${icsText(`Sobremesa No. ${e.number}`)}`,
+    `ORGANIZER;CN=Sobremesa Dinners:mailto:${invite.organizer}`,
+    `ATTENDEE;CN="${cn(invite.attendee.name)}":mailto:${invite.attendee.email}`,
+    "STATUS:CANCELLED",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ]);
+}
+
+export type CalendarReply = { number: number; code: string; response: "accepted" | "declined" | "tentative"; email: string | null };
+
+/**
+ * Reads the answer a guest's calendar emails back to hola@ (METHOD:REPLY): which of
+ * our invitations (from its UID) and what they said. Null for anything else.
+ */
+export function parseCalendarReply(text: string): CalendarReply | null {
+  const lines = text.replace(/\r?\n[ \t]/g, "").split(/\r?\n/);
+  if (!lines.some((l) => /^METHOD:REPLY$/i.test(l.trim()))) return null;
+  const uid = lines.find((l) => /^UID[:;]/i.test(l))?.replace(/^UID[^:]*:/i, "").trim() ?? "";
+  const m = uid.match(/^sobremesa-(\d+)-([0-9a-f]{16})@sobremesadinners\.com$/i);
+  const attendee = lines.find((l) => /^ATTENDEE[;:]/i.test(l) && /PARTSTAT=/i.test(l));
+  const part = attendee?.match(/PARTSTAT=([A-Z-]+)/i)?.[1]?.toUpperCase();
+  const response = part === "ACCEPTED" ? "accepted" : part === "DECLINED" ? "declined" : part === "TENTATIVE" ? "tentative" : null;
+  if (!m || !response) return null;
+  return { number: Number(m[1]), code: m[2].toLowerCase(), response, email: attendee?.match(/mailto:([^;\s]+)/i)?.[1]?.toLowerCase() ?? null };
 }

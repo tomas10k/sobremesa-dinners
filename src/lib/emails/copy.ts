@@ -154,3 +154,32 @@ export const EMAIL_LABELS = {
     whySpeaker: (n: number) => `You received this because you're a speaker at Sobremesa No. ${n}.`,
   },
 } as const;
+
+/** Short emails sent on their own (not from the composer). Subjects in English, like the rest. */
+const notice = (subject: string, eyebrow: string, heading: string, intro: string) => ({ subject, eyebrow, heading, intro });
+export const NOTICE_COPY = {
+  es: {
+    seat_confirmed: notice(
+      "Your seat is confirmed: Sobremesa No. {number}",
+      "Lugar confirmado", "Nos vemos en la mesa, {name}.",
+      "Aquí va la invitación para tu calendario: acéptala para guardar la fecha. Un día antes te mandamos la dirección.\n\nSi algo cambia, puedes cancelar tu lugar desde la invitación o escribirnos por WhatsApp.",
+    ),
+    seat_cancelled: notice(
+      "Seat cancelled: Sobremesa No. {number}",
+      "Lugar cancelado", "Gracias por avisarnos, {name}.",
+      "Cancelamos tu lugar en Sobremesa No. {number} y lo quitamos de tu calendario. Ojalá nos veamos en una próxima mesa.",
+    ),
+  },
+  en: {
+    seat_confirmed: notice(
+      "Your seat is confirmed: Sobremesa No. {number}",
+      "Seat confirmed", "See you at the table, {name}.",
+      "Here is the invitation for your calendar: accept it to hold the date. The day before, we'll send you the address.\n\nIf something changes, you can cancel your seat from the invitation or message us on WhatsApp.",
+    ),
+    seat_cancelled: notice(
+      "Seat cancelled: Sobremesa No. {number}",
+      "Seat cancelled", "Thanks for letting us know, {name}.",
+      "We cancelled your seat at Sobremesa No. {number} and took it off your calendar. We hope to see you at a future table.",
+    ),
+  },
+} as const;

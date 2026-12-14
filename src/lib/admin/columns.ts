@@ -33,8 +33,11 @@ export const SPEAKER_STATUS = opts(["new", "contacted", "confirmed", "declined"]
   ({ new: "Nuevo", contacted: "Contactado", confirmed: "Confirmado", declined: "No puede" })[v]!);
 export const SEAT_STATUS = opts(["interested", "maybe", "invited", "confirmed", "declined"], (v) =>
   ({ interested: "Le interesa", maybe: "Tal vez", invited: "Invitado", confirmed: "Confirmado", declined: "No puede" })[v]!);
-export const STUDENT_STATUS = opts(["applied", "accepted", "waitlist", "rejected", "confirmed", "attended"], (v) =>
-  ({ applied: "Aplicó", accepted: "Aceptado", waitlist: "Lista de espera", rejected: "No seleccionado", confirmed: "Confirmó", attended: "Asistió" })[v]!);
+export const STUDENT_STATUS = opts(["applied", "accepted", "waitlist", "rejected", "confirmed", "attended", "cancelled"], (v) =>
+  ({ applied: "Aplicó", accepted: "Aceptado", waitlist: "Lista de espera", rejected: "No seleccionado", confirmed: "Confirmó", attended: "Asistió", cancelled: "Canceló" })[v]!);
+
+/** What they answered to our calendar invitation. */
+export const RSVP_LABEL = { accepted: "✓ aceptó la invitación", declined: "✗ rechazó la invitación", tentative: "? tal vez" } as const;
 export const EVENT_STATUS = opts(["draft", "upcoming", "past"], (v) =>
   ({ draft: "Borrador (oculta)", upcoming: "Próxima", past: "Anterior" })[v]!);
 export const CITY_OPTS = opts(CITIES, (v) => t[v as "sf"]);

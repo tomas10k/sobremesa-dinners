@@ -2,7 +2,7 @@
 
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
-import { CITY_OPTS, RESPONSE_LABEL, SEAT_STATUS, STUDENT_STATUS, dayLabel, eventLabel } from "@/lib/admin/columns";
+import { CITY_OPTS, RESPONSE_LABEL, RSVP_LABEL, SEAT_STATUS, STUDENT_STATUS, dayLabel, eventLabel } from "@/lib/admin/columns";
 import { formatPacific } from "@/lib/tz";
 import type { AdminData, EventRow, EventSpeaker, SpeakerRow, StudentRow } from "@/lib/admin/types";
 import { eventEmailStatus, unpaidStudents } from "@/lib/emails/due";
@@ -113,6 +113,7 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
                 {link.status === "confirmed" && (
                   <HoldStatus
                     sentAt={holdSentAt(link.speaker_id)}
+                    response={link.invite_response}
                     blocked={!event.starts_at ? "la cena no tiene fecha" : !speaker!.email ? "no tiene email" : null}
                     onSend={() => setComposing({ kind: "speaker_hold", only: link.speaker_id })}
                   />
@@ -176,6 +177,10 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
                 {openEssay === s.id && <p className="a-essay">{s.essay}</p>}
                 <div className="a-public">
                   {s.seat_confirmed_at && <span className="a-tag">confirmó su lugar</span>}
+                  {s.invite_response && <span className={`a-tag ${s.invite_response === "declined" ? "a-tag-warn" : ""}`}>{RSVP_LABEL[s.invite_response]}</span>}
+                  {s.status === "cancelled" && s.cancelled_at && (
+                    <span className="a-tag a-tag-warn">canceló el {new Date(s.cancelled_at).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}</span>
+                  )}
                   {s.dietary && <span className="a-tag">dieta: {s.dietary}</span>}
                   {unpaid.has(s.id) && <span className="a-tag a-tag-warn">48 h sin pagar</span>}
                 </div>
@@ -223,11 +228,14 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
 }
 
 /** Whether this speaker already has the calendar placeholder, or a button to send it. */
-function HoldStatus({ sentAt, blocked, onSend }: { sentAt: string | null; blocked: string | null; onSend: () => void }) {
+function HoldStatus({ sentAt, response, blocked, onSend }: {
+  sentAt: string | null; response: EventSpeaker["invite_response"]; blocked: string | null; onSend: () => void;
+}) {
   if (sentAt) {
     return (
       <span className="a-row">
         <span className="a-tag">placeholder enviado {new Date(sentAt).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}</span>
+        <span className={`a-tag ${response === "declined" ? "a-tag-warn" : ""}`}>{response ? RSVP_LABEL[response] : "sin respuesta todavía"}</span>
         <button className="a-link" onClick={onSend}>Reenviar</button>
       </span>
     );

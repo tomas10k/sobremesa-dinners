@@ -156,6 +156,12 @@ export const sendEmailsSchema = z.object({
   lang: z.enum(["es", "en"]).optional(),
 });
 
+/** A guest cancelling their seat from the link in their calendar invitation. */
+export const cancelSeatSchema = z.object({
+  code: z.string().regex(/^[0-9a-f]{16}$/),
+  website: honeypot,
+});
+
 /** A student confirming their seat from the "you're in" email. */
 export const confirmSeatSchema = z.object({
   code: z.string().regex(/^[0-9a-f]{16}$/),

@@ -11,8 +11,11 @@ export type EmailKind = (typeof EMAIL_KINDS)[number];
 
 export const audienceOf = (kind: EmailKind) => (kind.startsWith("speaker") ? "speakers" : "students");
 
-/** Emails that also carry a calendar invitation (speakers: the placeholder, then its update with the address). */
-export const WITH_INVITE: EmailKind[] = ["speaker_hold", "speaker_day"];
+/**
+ * Emails that also carry the calendar invitation: the speakers' placeholder, then the
+ * day-before emails, which update it with the address (students only once they confirmed).
+ */
+export const WITH_INVITE: EmailKind[] = ["speaker_hold", "speaker_day", "student_day"];
 
 export const KIND_LABEL: Record<EmailKind, string> = {
   speaker_hold: "Speakers · Placeholder en el calendario (a mano)",

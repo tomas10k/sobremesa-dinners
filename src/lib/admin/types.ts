@@ -37,6 +37,9 @@ export type EventSpeaker = {
   created_at: string;
   status: "interested" | "maybe" | "invited" | "confirmed" | "declined";
   source: "form" | "admin";
+  /** Their answer to our calendar invitation (the placeholder), when it came back. */
+  invite_response: InviteResponse | null;
+  invite_response_at: string | null;
   /** Behind their personal feedback link. */
   code: string;
 };
@@ -83,7 +86,11 @@ export type StudentRow = {
   year: "1" | "2";
   essay: string;
   lang: string;
-  status: "applied" | "accepted" | "waitlist" | "rejected" | "confirmed" | "attended";
+  status: "applied" | "accepted" | "waitlist" | "rejected" | "confirmed" | "attended" | "cancelled";
+  /** Their answer to the calendar invitation sent when they confirmed. */
+  invite_response: InviteResponse | null;
+  invite_response_at: string | null;
+  cancelled_at: string | null;
   /** Behind their confirm-your-seat and feedback links. */
   code: string;
   dietary: string | null;
@@ -156,6 +163,26 @@ export type EmailLogRow = {
   email: string;
   sent_by: string;
   provider_id: string | null;
+  delivered_at: string | null;
+  clicked_at: string | null;
+  bounced_at: string | null;
+};
+
+export type InviteResponse = "accepted" | "declined" | "tentative";
+
+/** An email that reached hola@sobremesadinners.com. */
+export type InboxRow = {
+  id: string;
+  received_at: string;
+  from_email: string;
+  from_name: string | null;
+  to_emails: string[];
+  subject: string;
+  text_body: string | null;
+  html_body: string | null;
+  rsvp: InviteResponse | null;
+  event_id: string | null;
+  forwarded: boolean;
 };
 
 export type EmailDraftRow = {
@@ -200,6 +227,7 @@ export type AdminData = {
   emailLog: EmailLogRow[];
   emailDrafts: EmailDraftRow[];
   feedback: FeedbackRow[];
+  inbox: InboxRow[];
 };
 
 export type TableName =
