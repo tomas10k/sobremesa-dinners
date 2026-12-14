@@ -7,6 +7,8 @@ export type EmailData = Pick<AdminData, "events" | "speakers" | "students" | "ev
 
 const STUDENTS_FOR: Partial<Record<EmailKind, StudentRow["status"][]>> = {
   student_week: ["accepted", "confirmed"],
+  student_waitlist: ["waitlist"],
+  student_no: ["rejected"],
   student_day: ["accepted", "confirmed"],
   student_after: ["accepted", "confirmed", "attended"],
 };
@@ -29,7 +31,7 @@ export type Recipient = {
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? "";
 
-/** Who should get this email for this dinner: confirmed speakers, or accepted students. */
+/** Who should get this email for this dinner: confirmed speakers, or the students with that decision. */
 export function recipientsFor(kind: EmailKind, event: EventRow, data: EmailData): Recipient[] {
   const logOf = (by: "speaker_id" | "student_id", id: string) =>
     data.emailLog.find((l) => l.event_id === event.id && l.kind === kind && l[by] === id);

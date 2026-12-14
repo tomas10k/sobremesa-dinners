@@ -174,6 +174,28 @@ export function useAdminDb() {
       return true;
     },
 
+    /** Every applicant who hasn't heard back gets their answer: in, waitlist or not this time. */
+    sendDecisions: async (eventId: string) => {
+      const res = await fetch("/api/admin/emails/decisions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event_id: eventId }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMessage({ text: json.message ?? "No se pudieron mandar las decisiones.", error: true });
+        startRefresh(() => router.refresh());
+        return false;
+      }
+      const s = json.sent as Record<string, number>;
+      setMessage({
+        text: `Decisiones enviadas: ${s.student_week ?? 0} con lugar, ${s.student_waitlist ?? 0} en lista de espera, ${s.student_no ?? 0} no seleccionados.`,
+        error: false,
+      });
+      startRefresh(() => router.refresh());
+      return true;
+    },
+
     /** For emails sent outside the app (e.g. from Gmail), so they stop showing as pending. */
     markSent: (eventId: string, kind: string, by: "speaker_id" | "student_id", people: { id: string; email: string }[], admin: string) =>
       run(

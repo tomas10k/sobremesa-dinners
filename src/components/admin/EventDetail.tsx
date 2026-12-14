@@ -6,7 +6,8 @@ import { CITY_OPTS, RESPONSE_LABEL, RSVP_LABEL, SEAT_STATUS, STUDENT_STATUS, day
 import { formatPacific } from "@/lib/tz";
 import type { AdminData, EventRow, EventSpeaker, SpeakerRow, StudentRow } from "@/lib/admin/types";
 import { eventEmailStatus, unpaidStudents } from "@/lib/emails/due";
-import { KIND_LABEL, dueAt, type EmailKind } from "@/lib/emails/schedule";
+import { recipientsFor } from "@/lib/emails/recipients";
+import { DECISION_KINDS, KIND_LABEL, dueAt, type EmailKind } from "@/lib/emails/schedule";
 import { EmailComposer } from "./EmailComposer";
 import { downloadFlyer } from "./flyer";
 import { InviteButton, InviteLink } from "./Invites";
@@ -83,6 +84,7 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
         </div>
 
         <h3>Correos</h3>
+        <Decisions event={event} data={data} db={db} onCompose={(kind) => setComposing({ kind })} />
         <EmailsOverview event={event} data={data} onCompose={(kind) => setComposing({ kind })} />
         <div className="a-row">
           <span className="a-muted">Ver los 6 correos en tu bandeja (solo a ustedes dos):</span>
@@ -251,6 +253,54 @@ function HoldStatus({ sentAt, response, blocked, onSend }: {
     <button className="a-btn" disabled={Boolean(blocked)} title={blocked ? `No se puede: ${blocked}.` : undefined} onClick={onSend}>
       Mandar placeholder
     </button>
+  );
+}
+
+/**
+ * The students' answers go out together: once everyone is Aceptado, Lista de espera or
+ * No seleccionado, one button sends each their email (only to whoever hasn't had theirs).
+ */
+function Decisions({ event, data, db, onCompose }: { event: EventRow; data: AdminData; db: AdminDb; onCompose: (k: EmailKind) => void }) {
+  const [busy, setBusy] = useState(false);
+  const groups = DECISION_KINDS.map((kind) => {
+    const all = recipientsFor(kind, event, data);
+    return { kind, pending: all.filter((r) => r.email && !r.sentAt).length, sent: all.filter((r) => r.sentAt).length };
+  });
+  const total = groups.reduce((n, g) => n + g.pending, 0);
+  const undecided = data.students.filter((s) => s.event_id === event.id && s.status === "applied").length;
+  const noPay = groups[0].pending > 0 && (event.price_usd === null || (!event.zelle && !event.venmo_handle));
+  const NAME = { student_week: "con lugar", student_waitlist: "en lista de espera", student_no: "no seleccionados" } as const;
+
+  async function send() {
+    const lines = groups.filter((g) => g.pending).map((g) => `${g.pending} ${NAME[g.kind]}`).join(", ");
+    if (!window.confirm(`¿Mandar las decisiones ahora? ${lines}.${undecided ? `\n\n${undecided} siguen en “Aplicó” y no reciben nada.` : ""}`)) return;
+    setBusy(true);
+    await db.sendDecisions(event.id);
+    setBusy(false);
+  }
+
+  return (
+    <div className="a-decisions">
+      <div>
+        <strong>Decisiones de estudiantes</strong>
+        <div className="a-muted">
+          {groups.map((g, i) => (
+            <span key={g.kind}>
+              {i > 0 && " · "}
+              <button className="a-link" title="Revisar el texto" onClick={() => onCompose(g.kind)}>
+                {g.pending} {NAME[g.kind]}
+              </button>
+              {g.sent > 0 && ` (${g.sent} ya avisados)`}
+            </span>
+          ))}
+        </div>
+        {undecided > 0 && <p className="a-warn">{undecided} estudiante(s) siguen en “Aplicó”: decide antes de mandar, o se quedan sin correo.</p>}
+        {noPay && <p className="a-warn">Falta el precio o el Zelle/Venmo (en “Para los correos”): “Tienes lugar” saldría sin el pago.</p>}
+      </div>
+      <button className="a-btn primary" disabled={busy || total === 0} onClick={send}>
+        {busy ? "Enviando…" : `Mandar decisiones (${total})`}
+      </button>
+    </div>
   );
 }
 

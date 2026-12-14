@@ -34,6 +34,18 @@ const es: Record<EmailKind, Copy> = {
     heading: "Tienes lugar, {name}.",
     intro: "Gracias por aplicar. Leímos lo que compartiste y te apartamos un lugar en la mesa. Solo hay {seats} lugares y uno es tuyo, así que esperamos que lo aproveches al máximo.",
   },
+  student_waitlist: {
+    subject: "You're on the waitlist: Sobremesa No. {number}",
+    eyebrow: "Lista de espera",
+    heading: "Gracias por aplicar, {name}.",
+    intro: "Recibimos muchas más aplicaciones que lugares para Sobremesa No. {number}: {topic}. Por ahora la mesa está llena, pero estás en la lista de espera: si se abre un lugar, te escribimos de inmediato.\n\nSi ya no puedes ir, responde a este correo y le damos el lugar a alguien más.",
+  },
+  student_no: {
+    subject: "About your application: Sobremesa No. {number}",
+    eyebrow: "Tu aplicación",
+    heading: "Gracias por aplicar, {name}.",
+    intro: "Recibimos muchas más aplicaciones que lugares, y esta vez no pudimos darte uno en Sobremesa No. {number}. Leímos lo que compartiste y nos encantaría verte en una próxima mesa: aplica a la siguiente cuando la abramos.",
+  },
   student_day: {
     subject: "Tomorrow: Sobremesa No. {number}",
     eyebrow: "Mañana",
@@ -72,6 +84,18 @@ const en: Record<EmailKind, Copy> = {
     eyebrow: "Your application was accepted",
     heading: "You're in, {name}.",
     intro: "Thank you for applying. We read what you shared and saved you a seat at the table. There are only {seats} seats and one is yours, so we hope you make the most of it.",
+  },
+  student_waitlist: {
+    subject: "You're on the waitlist: Sobremesa No. {number}",
+    eyebrow: "Waitlist",
+    heading: "Thank you for applying, {name}.",
+    intro: "We received many more applications than seats for Sobremesa No. {number}: {topic}. The table is full for now, but you're on the waitlist: if a seat opens up, we'll write to you right away.\n\nIf you can no longer make it, just reply to this email and we'll offer the seat to someone else.",
+  },
+  student_no: {
+    subject: "About your application: Sobremesa No. {number}",
+    eyebrow: "Your application",
+    heading: "Thank you for applying, {name}.",
+    intro: "We received many more applications than seats, and this time we couldn't offer you one at Sobremesa No. {number}. We read what you shared and would love to see you at a future table: apply to the next one when it opens.",
   },
   student_day: {
     subject: "Tomorrow: Sobremesa No. {number}",

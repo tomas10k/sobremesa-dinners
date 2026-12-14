@@ -1,10 +1,10 @@
 import { requireAdmin } from "@/lib/admin/auth";
 import { invalid, readJson } from "@/lib/api";
+import { deliver } from "@/lib/emails/deliver";
 import { loadEmailData } from "@/lib/emails/load";
 import { inviteFor } from "@/lib/emails/invite";
 import { emailContext, recipientsFor } from "@/lib/emails/recipients";
 import { renderEmail } from "@/lib/emails/render";
-import { audienceOf } from "@/lib/emails/schedule";
 import { sendEmails } from "@/lib/emails/send";
 import { sendEmailsSchema } from "@/lib/schemas";
 import { SITE_URL } from "@/lib/site";
@@ -41,19 +41,7 @@ export async function POST(req: Request) {
       return Response.json({ sent: 0, test: auth.email });
     }
 
-    const ids = await sendEmails(chosen.map((r) => ({ ...render(r), to: r.email!, attachments: inviteFor(kind, event, r, r.email!) })));
-    const by = audienceOf(kind) === "speakers" ? "speaker_id" : "student_id";
-    const [log, saved] = await Promise.all([
-      auth.db.from("email_log").insert(chosen.map((r, i) => ({
-        event_id, kind, [by]: r.id, email: r.email, sent_by: auth.email, provider_id: ids[i] ?? null,
-      }))),
-      auth.db.from("email_drafts").upsert(
-        (["es", "en"] as const).map((lang) => ({ event_id, kind, lang, ...drafts[lang], updated_at: new Date().toISOString() })),
-      ),
-    ]);
-    // The emails are out; a logging failure must not make the admin resend them.
-    if (log.error) console.error("email_log.insert", log.error.message);
-    if (saved.error) console.error("email_drafts.upsert", saved.error.message);
+    await deliver(auth.db, data, event, kind, chosen, drafts, auth.email);
     return Response.json({ sent: chosen.length });
   } catch (err) {
     // Admin-only, so say what went wrong (e.g. the sending domain isn't verified yet).

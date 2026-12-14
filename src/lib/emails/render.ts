@@ -118,6 +118,8 @@ export function renderEmail(
   const after = kind.endsWith("_after");
   const day = kind.endsWith("_day");
   const forStudent = kind.startsWith("student");
+  // Waitlist and "not this time": just the message, no dinner details or contact buttons.
+  const decisionOnly = kind === "student_waitlist" || kind === "student_no";
   const note = `Sobremesa No. ${event.number}`;
   const pay = paymentOf(event);
   const html: string[] = [];
@@ -166,7 +168,7 @@ export function renderEmail(
   if (payHtml && payFirst) add(payHtml, payText);
 
   // ---- when, where, topic (before the dinner), and the main button under it
-  if (!after) {
+  if (!after && !decisionOnly) {
     const date = when(ctx);
     const showAddress = day && Boolean(event.venue);
     // If someone pasted a Maps link instead of the address, link it rather than print it.
@@ -207,7 +209,7 @@ export function renderEmail(
 
   // ---- who's coming (students, before the dinner: the speakers who agreed to be shown, with their bio)
   const shown = ctx.speakers.filter((s) => s.shown);
-  if (forStudent && !after && shown.length) {
+  if (forStudent && !after && !decisionOnly && shown.length) {
     add(
       rule + row(label(L.whosComing) + gap(18) + people(shown.map((s) => ({
         name: s.name,
@@ -259,7 +261,7 @@ export function renderEmail(
   }
 
   // ---- before: a WhatsApp chat with each organizer, to cancel or move something
-  if (!after && organizers.length) {
+  if (!after && !decisionOnly && organizers.length) {
     const hello = dictionaries[ctx.lang].calHello(event.number);
     const chats = organizers.map((o) => ({ name: L.contactButton(o.name), url: whatsappChat(o, hello) }));
     add(
@@ -303,7 +305,7 @@ export function renderEmail(
   }
 
   // ---- sign-off and footer
-  const sign = after ? L.signAfter : L.signBefore;
+  const sign = after || decisionOnly ? L.signAfter : L.signBefore;
   const why = forStudent ? L.whyStudent(event.number) : L.whySpeaker(event.number);
   add(
     rule + row(para(esc(L.questions), SOFT) + gap(24) +
