@@ -156,6 +156,9 @@ export const sendEmailsSchema = z.object({
   lang: z.enum(["es", "en"]).optional(),
 });
 
+/** "Mandar decisiones": every applicant who hasn't heard back gets their answer. */
+export const sendDecisionsSchema = z.object({ event_id: z.string().uuid() });
+
 /** A guest cancelling their seat from the link in their calendar invitation. */
 export const cancelSeatSchema = z.object({
   code: z.string().regex(/^[0-9a-f]{16}$/),

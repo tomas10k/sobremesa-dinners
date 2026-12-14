@@ -142,3 +142,8 @@ body:has(.admin)::after, body:has(.a-gate)::after { display: none; } /* no film 
   .a-grid, .a-meters { grid-template-columns: 1fr; }
   .a-user { margin-left: 0; }
 }
+
+/* "Mandar decisiones": the students' answers, above the list of emails */
+.a-decisions { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 14px 16px; margin-bottom: 12px; border: 1px solid currentColor; border-radius: 8px; }
+.a-decisions > div { display: grid; gap: 8px; }
+@media (max-width: 640px) { .a-decisions { flex-direction: column; } }

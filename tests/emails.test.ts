@@ -284,7 +284,36 @@ describe("reminders to the admins", () => {
   it("lists what's due today across dinners", () => {
     const { emails } = dueToday(data(), new Date("2026-11-10T18:00:00Z"));
     // The placeholder goes out by hand, so the reminder leaves it out.
-    expect(emails.map((e) => e.kind)).toEqual(["student_week"]);
-    expect(dueToday(data(), new Date("2026-11-16T19:00:00Z")).emails.map((e) => e.kind).sort()).toEqual(["speaker_day", "student_day", "student_week"]);
+    expect(emails.map((e) => e.kind)).toEqual(["student_week", "student_waitlist"]);
+    expect(dueToday(data(), new Date("2026-11-16T19:00:00Z")).emails.map((e) => e.kind).sort()).toEqual(["speaker_day", "student_day", "student_waitlist", "student_week"]);
+  });
+});
+
+describe("students' decisions", () => {
+  it("waitlist and not-this-time are short: no address, payment or WhatsApp buttons", async () => {
+    const { renderEmail, defaultDraft } = await import("@/lib/emails/render");
+    const { EMAIL_COPY } = await import("@/lib/emails/copy");
+    const event = {
+      number: 4, title_es: "Tema", title_en: "Topic", starts_at: "2026-12-11T03:00:00.000Z", city: "sf" as const,
+      venue: "100 Example Street", venue_notes: null, hear_points: [], photos: [], price_usd: 40, venmo_handle: null,
+      zelle: "you@example.com", zelle_name: "Example Name", whatsapp_on: false, whatsapp_url: null,
+    };
+    const organizers = [{ name: "Ana", phone: "+10000000000" }];
+    for (const kind of ["student_waitlist", "student_no"] as const) {
+      for (const lang of ["es", "en"] as const) {
+        const ctx = { site: "https://www.sobremesadinners.com", kind, lang, firstName: "Ana", code: "0123456789abcdef", paid: false, event, speakers: [], students: [] };
+        const out = renderEmail(ctx, defaultDraft({ kind, lang }), organizers);
+        expect(out.subject).toContain("Sobremesa No. 4");
+        expect(out.html).toContain(EMAIL_COPY[lang][kind].eyebrow);
+        expect(out.html).not.toContain("100 Example Street");
+        expect(out.html).not.toContain("you@example.com");
+        expect(out.html).not.toContain("wa.me");
+      }
+    }
+  });
+  it("go out with “you're in”", async () => {
+    const { DECISION_KINDS, dueAt } = await import("@/lib/emails/schedule");
+    const at = "2026-12-11T03:00:00.000Z";
+    expect(DECISION_KINDS.map((k) => dueAt(k, at)?.toISOString())).toEqual(Array(3).fill(dueAt("student_week", at)!.toISOString()));
   });
 });
