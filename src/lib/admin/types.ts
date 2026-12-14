@@ -25,6 +25,8 @@ export type EventRow = {
   /** Whose Zelle it is, as the bank shows it (sometimes with the maternal last name). */
   zelle_name: string | null;
   hear_points: string[];
+  /** Up to three; students vote for one when they apply. */
+  guiding_questions: string[];
   /** Invite to the WhatsApp community in the thank-yous, once all the speakers agreed. */
   whatsapp_on: boolean;
   whatsapp_url: string | null;
@@ -71,6 +73,11 @@ export type SpeakerRow = {
   photo_url: string | null;
   /** One or two lines, shown to the other speakers in the emails. */
   bio: string | null;
+  phone: string | null;
+  /** How students may reach them after the dinner (in the thank-you), with their OK. */
+  contact_whatsapp: boolean;
+  contact_email: boolean;
+  contact_linkedin: boolean;
   notes: string | null;
 };
 
@@ -85,6 +92,9 @@ export type StudentRow = {
   program: string;
   year: "1" | "2";
   essay: string;
+  /** Which guiding question they most want to talk about (0–2), and their own question. */
+  question_vote: number | null;
+  question: string | null;
   lang: string;
   status: "applied" | "accepted" | "waitlist" | "rejected" | "confirmed" | "attended" | "cancelled";
   /** Their answer to the calendar invitation sent when they confirmed. */

@@ -69,13 +69,16 @@ export type EmailContext = {
   paid: boolean;
   event: Pick<
     EventRow,
-    | "number" | "title_es" | "title_en" | "starts_at" | "city" | "venue" | "venue_notes" | "hear_points" | "photos"
+    | "number" | "title_es" | "title_en" | "starts_at" | "city" | "venue" | "venue_notes" | "hear_points" | "guiding_questions" | "photos"
     | "price_usd" | "venmo_handle" | "zelle" | "zelle_name" | "whatsapp_on" | "whatsapp_url"
   >;
-  /** Confirmed speakers, without the recipient. `shown`: they agreed to appear publicly. */
-  speakers: { name: string; role: string; company: string; bio: string | null; linkedin_url: string | null; shown: boolean }[];
-  /** Accepted students, with their LinkedIn when they gave one. */
-  students: { name: string; year: string; linkedin_url: string | null }[];
+  /** Confirmed speakers, without the recipient. `shown`: they agreed to appear publicly. `contact`: how students may reach them after. */
+  speakers: {
+    name: string; role: string; company: string; bio: string | null; linkedin_url: string | null; shown: boolean;
+    contact: { whatsapp: string | null; email: string | null; linkedin: string | null };
+  }[];
+  /** Accepted students, with their LinkedIn when they gave one, and the guiding question they voted for. */
+  students: { name: string; year: string; linkedin_url: string | null; vote: number | null }[];
 };
 
 export function emailContext(
@@ -84,11 +87,18 @@ export function emailContext(
   const speakers = data.eventSpeakers
     .filter((l) => l.event_id === event.id && l.status === "confirmed" && l.speaker_id !== recipient.id)
     .flatMap((l) => data.speakers.filter((s) => s.id === l.speaker_id))
-    .map((s) => ({ name: s.name, role: s.role, company: s.company, bio: s.bio, linkedin_url: s.linkedin_url, shown: s.public_profile }));
+    .map((s) => ({
+      name: s.name, role: s.role, company: s.company, bio: s.bio, linkedin_url: s.linkedin_url, shown: s.public_profile,
+      contact: {
+        whatsapp: s.contact_whatsapp && s.phone?.trim() ? s.phone.trim() : null,
+        email: s.contact_email && s.email ? s.email : null,
+        linkedin: s.contact_linkedin && s.linkedin_url ? s.linkedin_url : null,
+      },
+    }));
   const students = data.students
     .filter((s) => s.event_id === event.id && ["accepted", "confirmed", "attended"].includes(s.status))
     .sort((a, b) => a.name.localeCompare(b.name, "es"))
-    .map((s) => ({ name: s.name, year: s.year, linkedin_url: s.linkedin_url }));
+    .map((s) => ({ name: s.name, year: s.year, linkedin_url: s.linkedin_url, vote: s.question_vote }));
   return {
     site, kind, lang: recipient.lang, firstName: firstName(recipient.name), code: recipient.code, paid: recipient.paid,
     event, speakers, students,

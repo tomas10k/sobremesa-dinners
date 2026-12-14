@@ -123,6 +123,10 @@ export function speakerColumns(data: AdminData): Col<SpeakerRow>[] {
     { key: "public_profile", label: "Autorizó nombre y foto", type: "bool", filter: true },
     { key: "photo_url", label: "Foto", type: "url" },
     { key: "bio", label: "Bio corta (va en los correos)", type: "long", width: 260 },
+    { key: "phone", label: "WhatsApp", type: "text" },
+    { key: "contact_whatsapp", label: "Contacto por WhatsApp", type: "bool", filter: true },
+    { key: "contact_email", label: "Contacto por email", type: "bool", filter: true },
+    { key: "contact_linkedin", label: "Contacto por LinkedIn", type: "bool", filter: true },
     { key: "lang", label: "Idioma de los correos", type: "select", options: LANG_OPTS, filter: true },
     { key: "industry", label: "Industria", type: "select", options: INDUSTRY_OPTS, filter: true, width: 170 },
     { key: "weekdays", label: "Días", type: "multi", options: WEEKDAY_OPTS, filter: true, width: 170 },
@@ -159,6 +163,7 @@ export function studentColumns(data: AdminData): Col<StudentRow>[] {
     { key: "year", label: "Año", type: "select", options: YEAR_OPTS, filter: true },
     { key: "linkedin_url", label: "LinkedIn", type: "url" },
     { key: "essay", label: "Ensayo", type: "long", width: 320 },
+    { key: "question", label: "Su pregunta para los speakers", type: "long", width: 260, readOnly: true },
     { key: "notes", label: "Notas", type: "long", width: 220 },
     { key: "created_at", label: "Recibido", type: "timestamp", readOnly: true },
   ];

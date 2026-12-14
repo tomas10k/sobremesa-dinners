@@ -14,8 +14,10 @@ export function StudentForm({ events, preselect }: { events: PublicEvent[]; pres
 
   const initialEvent = events.find((e) => String(e.number) === preselect)?.id ?? (events.length === 1 ? events[0].id : "");
   const [f, setF] = useState({
-    event_id: initialEvent, name: "", email: "", linkedin_url: "", university: "", program: "", essay: "", website: "",
+    event_id: initialEvent, name: "", email: "", linkedin_url: "", university: "", program: "", essay: "", question: "", website: "",
   });
+  const [vote, setVote] = useState<number | null>(null);
+  const questions = events.find((e) => e.id === f.event_id)?.guiding_questions ?? [];
   const [year, setYear] = useState<(typeof YEARS)[number][]>([]);
   const words = countWords(f.essay);
 
@@ -36,14 +38,14 @@ export function StudentForm({ events, preselect }: { events: PublicEvent[]; pres
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          submit({ ...f, year: year[0] ?? "", lang });
+          submit({ ...f, year: year[0] ?? "", question_vote: questions.length ? vote : null, lang });
         }}
       >
         <Honeypot value={f.website} onChange={(v) => setF({ ...f, website: v })} />
 
         <fieldset>
           <Field label={t.fEvent} name="event_id" errors={errors}>
-            <select className="input" value={f.event_id} onChange={set("event_id")} required>
+            <select className="input" value={f.event_id} onChange={(e) => { setVote(null); set("event_id")(e); }} required>
               <option value="" disabled>{t.choose}</option>
               {events.map((ev) => (
                 <option key={ev.id} value={ev.id}>
@@ -94,6 +96,28 @@ export function StudentForm({ events, preselect }: { events: PublicEvent[]; pres
             <span className={`counter label ${words >= ESSAY_MAX_WORDS ? "full" : ""}`}>
               {words} / {ESSAY_MAX_WORDS} {t.words}
             </span>
+          </Field>
+        </fieldset>
+
+        {questions.length > 0 && (
+          <fieldset>
+            <Field label={t.fVote} name="question_vote" errors={errors} group>
+              <div className="votes">
+                {questions.map((q, i) => (
+                  <label key={i} className="vote">
+                    <input type="radio" name="question_vote" checked={vote === i} onChange={() => setVote(i)} />
+                    <span className="body">{q}</span>
+                  </label>
+                ))}
+              </div>
+            </Field>
+          </fieldset>
+        )}
+
+        <fieldset>
+          <Field label={t.fQuestion} name="question" errors={errors} optional>
+            <textarea className="input short" value={f.question} maxLength={500} placeholder={t.fQuestionHint}
+              onChange={(e) => setF({ ...f, question: e.target.value })} />
           </Field>
         </fieldset>
 
