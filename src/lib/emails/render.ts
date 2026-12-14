@@ -223,8 +223,9 @@ export function renderEmail(
   if (kind === "student_week") {
     const addressDay = dueAt("student_day", event.starts_at);
     const items = [
+      // Cancelling is covered once, by "¿Algo cambió?" below; here, just what comes next.
+      L.nextInvite,
       ...(addressDay ? [L.nextAddress(dateFmt(ctx.lang, { weekday: "long", month: "short", day: "numeric" }).format(addressDay))] : []),
-      L.nextCancel,
     ];
     add(rule + row(label(L.whatsNext) + gap(16) + numbered(items.map(esc))), `\n${L.whatsNext}:\n${items.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n`);
   }
