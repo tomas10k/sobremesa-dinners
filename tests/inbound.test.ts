@@ -4,7 +4,7 @@ import { cancelledInvite, guestInvite, parseCalendarReply } from "@/lib/calendar
 import { renderNotice } from "@/lib/emails/render";
 
 vi.mock("server-only", () => ({}));
-const { verifyWebhook } = await import("@/lib/inbound");
+const { answeredByGuest, verifyWebhook } = await import("@/lib/inbound");
 
 const SITE = "https://www.sobremesadinners.com";
 const dinner = { number: 3, starts_at: "2026-12-11T03:00:00.000Z", city: "sf" as const };
@@ -49,6 +49,16 @@ describe("calendar replies", () => {
   it("ignores invitations that aren't ours, and anything that isn't a reply", () => {
     expect(parseCalendarReply(reply("ACCEPTED", "abc@google.com"))).toBeNull();
     expect(parseCalendarReply(reply("ACCEPTED").replace("METHOD:REPLY", "METHOD:REQUEST"))).toBeNull();
+  });
+});
+
+describe("whose answer counts", () => {
+  it("only the guest's own answer changes their seat", () => {
+    expect(answeredByGuest("Ana@Example.com", "ana@example.com", "ana@example.com")).toBe(true);
+    expect(answeredByGuest("ana@example.com", null, "Ana@example.com")).toBe(true);
+    // a test copy sent to an admin, answered by the admin
+    expect(answeredByGuest("ana@example.com", "you@example.com", "you@example.com")).toBe(false);
+    expect(answeredByGuest(null, "ana@example.com", "ana@example.com")).toBe(false);
   });
 });
 

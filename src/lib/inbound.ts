@@ -97,6 +97,9 @@ export async function handleInbound(db: SupabaseClient, emailId: string): Promis
     if (!reply) continue;
     const seat = await findSeat(db, reply.code);
     if (!seat || seat.event.number !== reply.number) continue;
+    // A test copy (sent to an admin) or a forwarded invitation answers for someone else: keep
+    // it in the inbox as plain mail, but only the guest's own answer changes their seat.
+    if (!answeredByGuest(seat.email, reply.email, from.email)) break;
     const at = new Date().toISOString();
     if (seat.type === "student") {
       await db.from("students").update({ invite_response: reply.response, invite_response_at: at }).eq("id", seat.id);
@@ -128,6 +131,13 @@ export async function handleInbound(db: SupabaseClient, emailId: string): Promis
     attachments: forwarded.length ? forwarded : undefined,
   })));
   await db.from("inbox").update({ forwarded: true }).eq("id", row.id);
+}
+
+/** True when a calendar answer comes from the guest the invitation was for. */
+export function answeredByGuest(guest: string | null, attendee: string | null, sender: string): boolean {
+  if (!guest) return false;
+  const g = guest.trim().toLowerCase();
+  return attendee?.toLowerCase() === g || sender.toLowerCase() === g;
 }
 
 /** Delivery news for an email we sent, matched by Resend's id in the email log. */
