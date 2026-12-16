@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   // Only upcoming dinners with applications open accept students, whatever the client sends.
   const { data: event, error: eventError } = await db
     .from("events")
-    .select("id")
+    .select("id, guiding_questions")
     .eq("id", student.event_id)
     .eq("applications_open", true)
     .eq("status", "upcoming")
@@ -24,6 +24,11 @@ export async function POST(req: Request) {
     .maybeSingle();
   if (eventError) return serverError("students.event", eventError.message);
   if (!event) return Response.json({ error: "invalid", fields: { event_id: "closed" } }, { status: 400 });
+  // When the dinner has guiding questions, they pick one of them.
+  const asked = (event.guiding_questions as string[] | null)?.length ?? 0;
+  if (asked ? student.question_vote === null || student.question_vote >= asked : student.question_vote !== null) {
+    return Response.json({ error: "invalid", fields: { question_vote: "required" } }, { status: 400 });
+  }
 
   const { error } = await db.from("students").insert(student);
   if (error?.code === "23505") return Response.json({ error: "duplicate" }, { status: 409 });

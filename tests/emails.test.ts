@@ -12,7 +12,7 @@ const STARTS = "2026-11-18T03:00:00.000Z";
 const event = {
   id: "e1", number: 1, title_es: "Emprender siendo latino", title_en: "Entrepreneurship as a Latino",
   starts_at: STARTS, city: "berkeley", venue: "100 Example Street", status: "upcoming",
-  photos: [], quotes: [], price_usd: 18, venmo_handle: "tomas-diez", hear_points: ["How you made the leap"],
+  photos: [], quotes: [], price_usd: 18, venmo_handle: "tomas-diez", hear_points: ["How you made the leap"], guiding_questions: [],
 } as unknown as EventRow;
 
 const speaker = (id: string, extra: Partial<SpeakerRow> = {}) =>
@@ -193,8 +193,8 @@ describe("renderEmail", () => {
 
 describe("the new emails", () => {
   const ORGS = [{ name: "Ana", phone: "15550102030" }, { name: "Luis", phone: "15550104050" }];
-  const render = (kind: Parameters<typeof recipientsFor>[0], who: string, draft = {}, e: EventRow = event) => {
-    const d = data({ events: [e] });
+  const render = (kind: Parameters<typeof recipientsFor>[0], who: string, draft = {}, e: EventRow = event, base = data()) => {
+    const d = { ...base, events: [e] };
     const r = recipientsFor(kind, e, d).find((x) => x.id === who)!;
     const ctx = emailContext(kind, e, r, d, SITE);
     return renderEmail(ctx, { ...defaultDraft(ctx), ...draft }, ORGS);
@@ -208,12 +208,38 @@ describe("the new emails", () => {
     expect(html).not.toContain("How you made the leap");
     expect(html).not.toContain("Student s1");
   });
-  it("the day-before speaker email has the address, the other speakers, the students and what they want to hear", () => {
+  it("the day-before speaker email has the address, the other speakers, a link to the students and what they want to hear", () => {
     const { html } = render("speaker_day", "a");
     expect(html).toContain("100 Example Street");
     expect(html).toContain("Speaker b");
-    expect(html).toContain("Student s1");
+    expect(html).not.toContain("Student s1");
+    expect(html).toContain(`${SITE}/mesa/code-a`);
     expect(html).toContain("How you made the leap");
+  });
+  it("gives speakers the guiding questions, with how many students picked each, instead of the topic", () => {
+    const e = { ...event, guiding_questions: ["What would you do again?", "What surprised you?"] } as EventRow;
+    const d = data({ events: [e], students: [student("s1", { question_vote: 1 }), student("s2", { question_vote: 1 }), student("s4", { question_vote: 0 })] });
+    const r = recipientsFor("speaker_day", e, d).find((x) => x.id === "a")!;
+    const { html, text } = renderEmail(emailContext("speaker_day", e, r, d, SITE), defaultDraft({ kind: "speaker_day", lang: "en" }));
+    expect(html).toContain("Guiding questions");
+    expect(html).toContain("2 students picked it");
+    expect(html).toContain("1 student picked it");
+    expect(text).not.toContain("Topic:");
+  });
+  it("lets students reach the speakers who said yes, only by the ways they allowed", () => {
+    const d = data({
+      speakers: [
+        speaker("a", { phone: "+1 555 010 2030", contact_whatsapp: true, contact_email: false, linkedin_url: "https://linkedin.com/in/a", contact_linkedin: true }),
+        speaker("b"),
+        speaker("c", { email: null }),
+      ],
+    });
+    const { html } = render("student_after", "s1", {}, event, d);
+    expect(html).toContain("https://wa.me/15550102030");
+    expect(html).toContain("https://linkedin.com/in/a");
+    expect(html).not.toContain("mailto:a@x.com");
+    expect(html).not.toContain("Speaker b");
+    expect(render("student_after", "s1").html).not.toContain("wa.me");
   });
   it("puts a WhatsApp chat with each organizer in the emails before the dinner, not after", () => {
     for (const kind of ["speaker_hold", "speaker_day"] as const) {
@@ -295,7 +321,7 @@ describe("students' decisions", () => {
     const { EMAIL_COPY } = await import("@/lib/emails/copy");
     const event = {
       number: 4, title_es: "Tema", title_en: "Topic", starts_at: "2026-12-11T03:00:00.000Z", city: "sf" as const,
-      venue: "100 Example Street", venue_notes: null, hear_points: [], photos: [], price_usd: 40, venmo_handle: null,
+      venue: "100 Example Street", venue_notes: null, hear_points: [], guiding_questions: [], photos: [], price_usd: 40, venmo_handle: null,
       zelle: "you@example.com", zelle_name: "Example Name", whatsapp_on: false, whatsapp_url: null,
     };
     const organizers = [{ name: "Ana", phone: "+10000000000" }];

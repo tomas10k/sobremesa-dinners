@@ -42,6 +42,7 @@ export function EventPage({ event }: { event: PublicEvent }) {
         )}
         {!upcoming && event.quotes.length > 0 && (
           <section className="ev-quotes">
+            <h3 className="meta-lg">{t.evTakeaways}</h3>
             {event.quotes.map((q, i) => (
               <figure key={i}>
                 <blockquote className="body">“{q.text}”</blockquote>

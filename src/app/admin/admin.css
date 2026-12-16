@@ -152,3 +152,4 @@ body:has(.admin)::after, body:has(.a-gate)::after { display: none; } /* no film 
 .a-panel-tabs { position: sticky; top: -28px; z-index: 1; background: #fbf8f2; padding: 10px 0; flex-wrap: wrap; }
 .a-bio { display: grid; gap: 4px; margin-top: 8px; font-size: 12px; }
 .a-bio textarea { font: inherit; font-size: 14px; width: 100%; }
+.a-phone { width: 220px; }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { CONTACT_EMAILS } from "@/lib/site";
 import { LangToggle, useLang } from "./LangProvider";
+import { PastBook } from "./PastBook";
 import { Reveal } from "./Reveal";
 import { formatEventDate } from "@/lib/i18n";
 import { speakerLine } from "@/lib/seats";
@@ -20,6 +21,8 @@ export function Home({ events }: { events: PublicEvent[] }) {
   const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
   const shown = events.filter((e) => e.status === tab);
   const next = events.find((e) => e.status === "upcoming" && e.starts_at);
+  const hasPast = events.some((e) => e.status === "past");
+  const [book, setBook] = useState(false);
 
   return (
     <>
@@ -75,6 +78,10 @@ export function Home({ events }: { events: PublicEvent[] }) {
             ))}
           </div>
         </div>
+        {hasPast && (
+          <button className="peek label" onClick={() => setBook(true)}>{t.peek} →</button>
+        )}
+        {book && <PastBook events={events} onClose={() => setBook(false)} />}
         {shown.length === 0 ? (
           <p className="empty body soft">{t.pastEmpty}</p>
         ) : (

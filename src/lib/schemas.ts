@@ -95,6 +95,10 @@ export const studentSchema = z.object({
     .min(1)
     .max(3000)
     .refine((v) => countWords(v) <= ESSAY_MAX_WORDS, "too_long"),
+  /** Which of the dinner's guiding questions they most want to talk about; required when it has any. */
+  question_vote: z.number().int().min(0).max(2).nullable().default(null),
+  /** Their own question for the speakers. */
+  question: optionalText(500),
   lang: z.enum(["es", "en"]).default("es"),
   website: honeypot,
 });

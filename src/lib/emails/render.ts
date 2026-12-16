@@ -180,12 +180,22 @@ export function renderEmail(
     const notes = showAddress ? event.venue_notes?.trim() || null : null;
     const maps = venueLink ?? (place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : null);
     const whereText = place ?? [city, L.whereLater].filter(Boolean).join(". ");
-    const plain: [string, string][] = [...(date ? [[L.when, date] as [string, string]] : []), [L.where, whereText], [L.topic, topic]];
+    // The day before, speakers get the guiding questions (and how many students picked each) instead of the topic.
+    const guiding = kind === "speaker_day" ? (event.guiding_questions ?? []).filter((q) => q.trim()) : [];
+    const votesFor = (i: number) => ctx.students.filter((s) => s.vote === i).length;
+    const guidingText = guiding.map((q, i) => `${i + 1}. ${q}${votesFor(i) ? ` (${L.votes(votesFor(i))})` : ""}`).join("\n");
+    const plain: [string, string][] = [
+      ...(date ? [[L.when, date] as [string, string]] : []), [L.where, whereText],
+      guiding.length ? [L.guiding, guidingText] : [L.topic, topic],
+    ];
     // The address itself is the link to Google Maps; how to get in goes under it.
     const whereHtml = place
       ? link(maps!, place) + (notes ? `<br><span style="display:inline-block;margin-top:6px;font:400 15px/1.5 ${FONT};color:${SOFT}">${esc(notes)}</span>` : "")
       : esc(whereText);
-    const rows = plain.map(([k, v]) => [k, k === L.where ? whereHtml : esc(v)] as [string, string]);
+    const guidingHtml = guiding.map((q, i) =>
+      `${i + 1}. ${esc(q)}` + (votesFor(i) ? `<br><span style="font:400 15px/1.5 ${FONT};color:${SOFT}">${esc(L.votes(votesFor(i)))}</span>` : ""),
+    ).join(`<span style="display:block;height:12px"></span>`);
+    const rows = plain.map(([k, v]) => [k, k === L.where ? whereHtml : k === L.guiding ? guidingHtml : esc(v)] as [string, string]);
 
     let action = "";
     let actionText = "";
@@ -223,8 +233,9 @@ export function renderEmail(
   if (kind === "student_week") {
     const addressDay = dueAt("student_day", event.starts_at);
     const items = [
+      // Cancelling is covered once, by "¿Algo cambió?" below; here, just what comes next.
+      L.nextInvite,
       ...(addressDay ? [L.nextAddress(dateFmt(ctx.lang, { weekday: "long", month: "short", day: "numeric" }).format(addressDay))] : []),
-      L.nextCancel,
     ];
     add(rule + row(label(L.whatsNext) + gap(16) + numbered(items.map(esc))), `\n${L.whatsNext}:\n${items.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n`);
   }
@@ -249,14 +260,13 @@ export function renderEmail(
     );
   }
 
-  // ---- the students
+  // ---- the students: a button to their profiles (name, school, LinkedIn, their question)
   if (speakerBefore && ctx.students.length) {
+    const url = `${ctx.site}/mesa/${ctx.code}`;
     add(
-      rule + row(label(L.students(ctx.students.length)) + gap(18) + people(ctx.students.map((s) => ({
-        name: s.name,
-        line: esc(L.year(s.year)) + (s.linkedin_url ? `. ${link(s.linkedin_url, L.profile)}` : ""),
-      })))),
-      `\n${L.students(ctx.students.length)}:\n${ctx.students.map((s) => `- ${s.name}, ${L.year(s.year)}${s.linkedin_url ? ` (${s.linkedin_url})` : ""}`).join("\n")}\n`,
+      rule + row(label(L.students(ctx.students.length)) + gap(12) + para(esc(L.seeStudentsNote)) + gap(20) +
+        button(url, L.seeStudents(ctx.students.length), true)),
+      `\n${L.students(ctx.students.length)}: ${L.seeStudentsNote}\n${url}\n`,
     );
   }
 
@@ -292,6 +302,21 @@ export function renderEmail(
             (pair.length === 1 ? `<td width="50%"></td>` : "") + `</tr></table>`).join("") +
           gap(16) + para(link(page, L.seeMore))),
         `\n${L.photos}: ${page}\n`,
+      );
+    }
+    const reachable = forStudent ? ctx.speakers.filter((s) => s.contact.whatsapp || s.contact.email || s.contact.linkedin) : [];
+    if (reachable.length) {
+      const ways = (c: (typeof reachable)[number]["contact"]) => [
+        ...(c.whatsapp ? [["WhatsApp", `https://wa.me/${c.whatsapp.replace(/[^\d]/g, "")}`]] : []),
+        ...(c.email ? [["Email", `mailto:${c.email}`]] : []),
+        ...(c.linkedin ? [["LinkedIn", c.linkedin]] : []),
+      ] as [string, string][];
+      add(
+        rule + row(label(L.keepInTouch) + gap(12) + para(esc(L.keepInTouchIntro)) + gap(18) + people(reachable.map((s) => ({
+          name: s.name,
+          line: esc([s.role, s.company].filter(Boolean).join(", ")) + "<br>" + ways(s.contact).map(([k, href]) => link(href, k)).join(" &nbsp;·&nbsp; "),
+        })))),
+        `\n${L.keepInTouch}:\n${reachable.map((s) => `- ${s.name}: ${ways(s.contact).map(([k, href]) => `${k} ${href.replace(/^mailto:/, "")}`).join(", ")}`).join("\n")}\n`,
       );
     }
     const url = `${ctx.site}/feedback/${ctx.code}`;

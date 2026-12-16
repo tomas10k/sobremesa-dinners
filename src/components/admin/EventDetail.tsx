@@ -102,7 +102,7 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
           <Decisions event={event} data={data} db={db} onCompose={(kind) => setComposing({ kind })} />
           <EmailsOverview event={event} data={data} onCompose={(kind) => setComposing({ kind })} />
           <div className="a-row">
-            <span className="a-muted">Ver los 6 correos en tu bandeja (solo a ustedes dos):</span>
+            <span className="a-muted">Ver todos los correos en tu bandeja (solo a ustedes dos):</span>
             {(["es", "en"] as const).map((lang) => (
               <button key={lang} className="a-btn" onClick={() => db.sendSamples(event.id, lang)}>
                 Mandarnos muestras ({lang.toUpperCase()})
@@ -110,7 +110,7 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
             ))}
           </div>
           <h3>Para los correos</h3>
-          <EmailFields key={`${event.id}-${event.venue}-${event.venue_notes}-${event.price_usd}-${event.venmo_handle}-${event.zelle}-${event.zelle_name}-${event.hear_points.join("|")}-${event.whatsapp_on}-${event.whatsapp_url}`} event={event} data={data} db={db} />
+          <EmailFields key={`${event.id}-${event.venue}-${event.venue_notes}-${event.price_usd}-${event.venmo_handle}-${event.zelle}-${event.zelle_name}-${event.hear_points.join("|")}-${(event.guiding_questions ?? []).join("|")}-${event.whatsapp_on}-${event.whatsapp_url}`} event={event} data={data} db={db} />
 
           </>
         )}
@@ -213,6 +213,10 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
                     {openEssay === s.id ? "Ocultar ensayo" : "Ver ensayo"}
                   </button>
                   {openEssay === s.id && <p className="a-essay">{s.essay}</p>}
+                  {s.question_vote !== null && event.guiding_questions?.[s.question_vote] && (
+                    <p className="a-muted">Votó por: {event.guiding_questions[s.question_vote]}</p>
+                  )}
+                  {s.question && <p className="a-muted">Su pregunta para los speakers: “{s.question}”</p>}
                   <div className="a-public">
                     {s.seat_confirmed_at && <span className="a-tag">confirmó su lugar</span>}
                     {s.invite_response && <span className={`a-tag ${s.invite_response === "declined" ? "a-tag-warn" : ""}`}>{RSVP_LABEL[s.invite_response]}</span>}
@@ -268,7 +272,7 @@ export function EventDetail({ event, data, db, admin, onClose, initialEmail = nu
           <p className="a-muted">Se muestran en la página cuando la cena ya pasó. La primera es la grande.</p>
           <EventPhotos event={event} db={db} />
 
-          <h3>Frases (opcional)</h3>
+          <h3>Takeaways (opcional)</h3>
           <p className="a-muted">Hasta 3. Aparecen debajo de las fotos cuando la cena ya pasó.</p>
           <QuotesEditor key={`${event.id}-${JSON.stringify(event.quotes)}`} event={event} db={db} />
 
@@ -384,6 +388,7 @@ function EmailsOverview({ event, data, onCompose }: { event: EventRow; data: Adm
 
 /** Price, how students pay (Zelle or Venmo, per dinner) and what the students want to hear. */
 function EmailFields({ event, data, db }: { event: EventRow; data: AdminData; db: AdminDb }) {
+  const students = data.students.filter((s) => s.event_id === event.id);
   const [price, setPrice] = useState(event.price_usd === null ? "" : String(event.price_usd));
   const [venmo, setVenmo] = useState(event.venmo_handle ?? "");
   // Usually the same from one dinner to the next: start from the last one that had it.
@@ -392,6 +397,7 @@ function EmailFields({ event, data, db }: { event: EventRow; data: AdminData; db
   const knownName = (z: string) => data.events.find((e) => e.zelle === z.trim() && e.zelle_name)?.zelle_name ?? "";
   const [zelleName, setZelleName] = useState(event.zelle_name ?? knownName(zelle));
   const [points, setPoints] = useState(() => Array.from({ length: 3 }, (_, i) => event.hear_points[i] ?? ""));
+  const [guiding, setGuiding] = useState(() => Array.from({ length: 3 }, (_, i) => event.guiding_questions?.[i] ?? ""));
   const [venue, setVenue] = useState(event.venue ?? "");
   const [notes, setNotes] = useState(event.venue_notes ?? "");
   // The community link rarely changes: start from the last dinner that had one.
@@ -408,6 +414,7 @@ function EmailFields({ event, data, db }: { event: EventRow; data: AdminData; db
     zelle: zelle.trim() || null,
     zelle_name: zelleName.trim() || null,
     hear_points: points.map((p) => p.trim()).filter(Boolean),
+    guiding_questions: guiding.map((p) => p.trim()).filter(Boolean),
     whatsapp_on: waOn && Boolean(waUrl.trim()),
     whatsapp_url: waUrl.trim() || null,
   };
@@ -415,6 +422,7 @@ function EmailFields({ event, data, db }: { event: EventRow; data: AdminData; db
     next.venue !== event.venue || next.venue_notes !== event.venue_notes ||
     next.price_usd !== event.price_usd || next.venmo_handle !== event.venmo_handle || next.zelle !== event.zelle || next.zelle_name !== event.zelle_name ||
     JSON.stringify(next.hear_points) !== JSON.stringify(event.hear_points) ||
+    JSON.stringify(next.guiding_questions) !== JSON.stringify(event.guiding_questions ?? []) ||
     next.whatsapp_on !== event.whatsapp_on || next.whatsapp_url !== event.whatsapp_url;
   return (
     <div className="a-grid">
@@ -441,6 +449,16 @@ function EmailFields({ event, data, db }: { event: EventRow; data: AdminData; db
         <input list="venmo-handles" value={venmo} onChange={(e) => setVenmo(e.target.value)} placeholder="usuario-de-venmo" />
         <datalist id="venmo-handles">{handles.map((h) => <option key={h} value={h} />)}</datalist>
       </label>
+      <p className="a-muted span2">
+        Preguntas guía (hasta 3). Al aplicar, cada estudiante vota por la que más le interesa; en “La mesa está puesta”
+        los speakers las ven en lugar del tema, con cuántos votos tiene cada una.
+        {students.some((s) => s.question_vote !== null) && " Ojo: ya hay votos; si cambias el orden, los votos se quedan con el número de pregunta."}
+      </p>
+      {guiding.map((p, i) => (
+        <label key={`g${i}`} className="span2">Pregunta guía {i + 1}
+          <input value={p} maxLength={300} onChange={(e) => setGuiding(guiding.map((x, j) => (j === i ? e.target.value : x)))} />
+        </label>
+      ))}
       <p className="a-muted span2">Lo que los estudiantes quieren escuchar (va en “La mesa está puesta”). Hasta 3.</p>
       {points.map((p, i) => (
         <label key={i} className="span2">Punto {i + 1}
@@ -516,17 +534,17 @@ function QuotesEditor({ event, db }: { event: EventRow; db: AdminDb }) {
     <div className="a-grid">
       {quotes.map((q, i) => (
         <div key={i} className="span2 a-grid a-quote">
-          <label className="span2">Frase {i + 1}
+          <label className="span2">Takeaway {i + 1}
             <textarea rows={2} maxLength={400} value={q.text} onChange={(e) => set(i, "text", e.target.value)} />
           </label>
-          <label className="span2">Quién lo dijo
+          <label className="span2">Quién lo dijo (opcional)
             <input value={q.author} maxLength={120} placeholder="Ej. Ana López, VP Product en Mercado Libre" onChange={(e) => set(i, "author", e.target.value)} />
           </label>
         </div>
       ))}
       <div className="a-row">
         <button className="a-btn primary" disabled={!changed} onClick={() => db.update("events", event.id, { quotes: clean })}>
-          Guardar frases
+          Guardar takeaways
         </button>
       </div>
     </div>
@@ -610,7 +628,41 @@ function SpeakerPublic({ speaker, db }: { speaker: SpeakerRow; db: AdminDb }) {
         <button className="a-link" onClick={() => db.removePhoto(speaker.id, speaker.photo_url!)}>Quitar foto</button>
       )}
     </div>
+    <SpeakerContact speaker={speaker} db={db} />
     </>
+  );
+}
+
+/** How students may reach this speaker after the dinner: it goes in the students' thank-you. */
+function SpeakerContact({ speaker, db }: { speaker: SpeakerRow; db: AdminDb }) {
+  const ways = [
+    { key: "contact_whatsapp", label: "WhatsApp", missing: !speaker.phone?.trim() && "falta su WhatsApp" },
+    { key: "contact_email", label: "Email", missing: !speaker.email && "falta su email" },
+    { key: "contact_linkedin", label: "LinkedIn", missing: !speaker.linkedin_url && "falta su LinkedIn" },
+  ] as const;
+  return (
+    <div className="a-public">
+      <span className="a-muted">Los estudiantes pueden contactarle por (va en el “gracias”, solo con su OK):</span>
+      {ways.map((w) => (
+        <label key={w.key} className="a-inline" title={w.missing || undefined}>
+          <input type="checkbox" checked={speaker[w.key]} disabled={Boolean(w.missing) && !speaker[w.key]}
+            onChange={() => db.update("speakers", speaker.id, { [w.key]: !speaker[w.key] })} />
+          {w.label}{w.missing && <span className="a-muted"> ({w.missing})</span>}
+        </label>
+      ))}
+      <input
+        key={speaker.phone ?? ""}
+        className="a-phone"
+        defaultValue={speaker.phone ?? ""}
+        maxLength={30}
+        placeholder="WhatsApp: +1 415 555 0100"
+        aria-label="WhatsApp del speaker"
+        onBlur={(e) => {
+          const phone = e.target.value.trim() || null;
+          if (phone !== (speaker.phone ?? null)) db.update("speakers", speaker.id, { phone });
+        }}
+      />
+    </div>
   );
 }
 

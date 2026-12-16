@@ -1,15 +1,15 @@
 import "server-only";
-import { ADMIN_EMAILS } from "@/lib/site";
 
 /** `content` is base64. */
 export type Attachment = { filename: string; content: string; content_type: string };
 export type OutgoingEmail = {
   to: string; subject: string; html: string; text: string; attachments?: Attachment[];
-  /** Who a reply goes to. Defaults to both founders. */
+  /** Who a reply goes to. Defaults to the sender (hola@), which lands in Correo and reaches both founders. */
   reply_to?: string[];
 };
 
-const FROM = process.env.EMAIL_FROM ?? "Sobremesa Dinners <hola@sobremesadinners.com>";
+// From two people rather than a brand: Gmail is likelier to file it as a personal email than a promotion.
+const FROM = process.env.EMAIL_FROM ?? '"Daniela y Tomás · Sobremesa" <hola@sobremesadinners.com>';
 
 /**
  * Where speakers' calendar RSVPs (Yes / No) go: the organizer of the invitations.
@@ -21,7 +21,9 @@ export const emailConfigured = () => Boolean(process.env.RESEND_API_KEY);
 
 const payload = (e: OutgoingEmail) => ({
   from: FROM,
-  ...(e.reply_to?.length ? { reply_to: e.reply_to } : ADMIN_EMAILS.length ? { reply_to: ADMIN_EMAILS } : {}),
+  // Replies go back to hola@ (same domain as the sender, which mail filters trust more),
+  // where they're kept in Correo and forwarded to both founders.
+  ...(e.reply_to?.length ? { reply_to: e.reply_to } : {}),
   to: [e.to], subject: e.subject, html: e.html, text: e.text,
   ...(e.attachments?.length ? { attachments: e.attachments } : {}),
 });
@@ -38,7 +40,7 @@ async function post(path: string, key: string, body: unknown) {
 }
 
 /**
- * Sends through Resend. Replies go to both founders' Gmails. Plain emails go up to
+ * Sends through Resend. Replies come back to hola@. Plain emails go up to
  * 100 per call; the batch endpoint takes no attachments, so emails carrying a
  * calendar invitation go one by one, under Resend's rate limit.
  * Returns the provider id of each email, in order.

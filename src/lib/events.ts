@@ -26,6 +26,7 @@ export type PublicEvent = {
   applications_open: boolean;
   photos: string[];
   quotes: Quote[];
+  guiding_questions: string[];
   speakers: PublicSpeaker[];
   /** Speaker seats still open (0 when the table is full). */
   seats_left: number;
@@ -35,9 +36,9 @@ type EventRow = Omit<PublicEvent, "speakers" | "seats_left"> & { speakers_needed
 
 // Shown until Supabase is connected (local dev, preview builds without env vars).
 const FALLBACK: EventRow[] = [
-  { id: "00000000-0000-4000-8000-000000000001", number: 1, title_es: "Emprender siendo latino", title_en: "Entrepreneurship as a Latino", description_es: null, description_en: null, starts_at: "2026-11-18T03:00:00Z", city: "berkeley", status: "upcoming", applications_open: true, speakers_needed: 3, photos: [], quotes: [] },
-  { id: "00000000-0000-4000-8000-000000000002", number: 2, title_es: "Go-to-market y estrategia", title_en: "Go-to-market & strategy", description_es: null, description_en: null, starts_at: null, city: "sf", status: "upcoming", applications_open: false, speakers_needed: 3, photos: [], quotes: [] },
-  { id: "00000000-0000-4000-8000-000000000003", number: 3, title_es: "Inteligencia artificial", title_en: "Artificial intelligence", description_es: null, description_en: null, starts_at: null, city: null, status: "upcoming", applications_open: false, speakers_needed: 3, photos: [], quotes: [] },
+  { id: "00000000-0000-4000-8000-000000000001", number: 1, title_es: "Emprender siendo latino", title_en: "Entrepreneurship as a Latino", description_es: null, description_en: null, starts_at: "2026-11-18T03:00:00Z", city: "berkeley", status: "upcoming", applications_open: true, speakers_needed: 3, photos: [], quotes: [], guiding_questions: [] },
+  { id: "00000000-0000-4000-8000-000000000002", number: 2, title_es: "Go-to-market y estrategia", title_en: "Go-to-market & strategy", description_es: null, description_en: null, starts_at: null, city: "sf", status: "upcoming", applications_open: false, speakers_needed: 3, photos: [], quotes: [], guiding_questions: [] },
+  { id: "00000000-0000-4000-8000-000000000003", number: 3, title_es: "Inteligencia artificial", title_en: "Artificial intelligence", description_es: null, description_en: null, starts_at: null, city: null, status: "upcoming", applications_open: false, speakers_needed: 3, photos: [], quotes: [], guiding_questions: [] },
 ];
 
 /** Cached per request, so a page and its metadata share one query. */
@@ -48,7 +49,7 @@ export const getPublishedEvents = cache(async (): Promise<PublicEvent[]> => {
   const [events, speakers] = await Promise.all([
     db
       .from("events")
-      .select("id, number, title_es, title_en, description_es, description_en, starts_at, city, status, applications_open, speakers_needed, photos, quotes")
+      .select("id, number, title_es, title_en, description_es, description_en, starts_at, city, status, applications_open, speakers_needed, photos, quotes, guiding_questions")
       .in("status", ["upcoming", "past"])
       .order("number"),
     db.rpc("public_event_speakers"),
