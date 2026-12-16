@@ -364,11 +364,13 @@ textarea.input:focus { border-color: var(--ink); }
   box-shadow: -3px -3px 8px rgba(60, 45, 20, .12); transition: width .3s, height .3s;
 }
 .ib-leaf:not(.turned):hover > .ib-face:not(.ib-back)::before { width: 46px; height: 46px; }
+/* a pill in the page's own paper, a shade darker */
 .ib-turn {
-  margin-top: 40px; padding: 0 0 4px; border: 0; border-bottom: 1px solid var(--ink); background: none;
-  color: var(--ink); cursor: pointer; text-align: left; transition: opacity .2s;
+  display: inline-flex; margin-top: 40px; padding: 14px 24px; border: 0; border-radius: 999px;
+  background: #e6dece; color: var(--ink); cursor: pointer; text-align: left;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 1px 2px rgba(60, 45, 20, .12); transition: background .2s;
 }
-.ib-turn:hover, .ib-turn:focus-visible { opacity: .7; }
+.ib-turn:hover, .ib-turn:focus-visible { background: #ddd4c1; }
 .ib-photos { position: absolute; top: clamp(72px, 8vw, 100px); bottom: clamp(64px, 6vw, 84px); left: var(--outer); right: calc(var(--inner) / 2); display: grid; gap: 10px; align-content: center; }
 .page.right .ib-photos { left: calc(var(--inner) / 2); right: var(--outer); }
 .ib-photos.n3 { grid-template-columns: 1fr 1fr; }
